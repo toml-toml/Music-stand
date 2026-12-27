@@ -32,7 +32,7 @@ const Tempo = (() => {
   async function sweep() {
     if (busy) { again = true; return; } if (!on()) return; busy = true; again = false; let late = false;
     for (const q of Store.songs().filter(need).sort((a, b) => Store.addedOf(b) - Store.addedOf(a))) { if (!on()) break; const s = Store.get(q.id); if (!need(s)) continue; let b = null; try { b = await find(s); } catch { late = true; continue; }
-      const f = Store.get(s.id); if (!need(f) || f.title !== s.title || f.artist !== s.artist) continue; const n = b ? { ...f, tempo: Math.round(b) } : { ...f, bt: Date.now() }; if (cur?.id === n.id) { cur = n; if (b && !mt) setBpm(n.tempo); } Store.save(n); if (b) dispatchEvent(new Event('artwork')); await wait(400); }
+      const f = Store.get(s.id); if (!need(f) || f.title !== s.title || f.artist !== s.artist) continue; if (b > 150) b /= 2; else if (b < 56) b *= 2; /* the count people actually play to */ const n = b ? { ...f, tempo: Math.round(b) } : { ...f, bt: Date.now() }; if (cur?.id === n.id) { cur = n; if (b && !mt) setBpm(n.tempo); } Store.save(n); if (b) dispatchEvent(new Event('artwork')); await wait(400); }
     busy = false; if (again) sweep(); else if (late) setTimeout(sweep, sweep.d = Math.min(36e5, (sweep.d || 3e4) * 2)); else sweep.d = 0;
   }
   addEventListener('online', () => sweep()); return { sweep, listen, find };

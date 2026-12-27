@@ -219,3 +219,4 @@ h1,h2,.hd h1,.ah h1{font-family:var(--display);font-weight:700;letter-spacing:-.
 
 /* Moving sheets on the Stand */
 .deck{-webkit-touch-callout:none}.leaf{user-select:none;-webkit-user-select:none;touch-action:pan-x pan-y}.leaf img{-webkit-user-drag:none;pointer-events:none}.deck.mv{scroll-snap-type:none;cursor:grabbing}.deck.mv .leaf{transition:transform .2s cubic-bezier(.2,.8,.3,1)}.deck.mv .leaf.held{transition:none;box-shadow:0 0 0 2px var(--fill),0 14px 26px -4px rgba(0,0,0,.34)}
+.tpo{color:inherit;font:inherit;padding:8px 0;margin:-8px 0;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:4px}
