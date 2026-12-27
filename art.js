@@ -82,7 +82,7 @@ function link(s) { const k = sk(s); if (!links.has(k)) links.set(k, link1(s).cat
 async function link1(s) { // {bpm: [tempos], sp: Spotify artist id, face, prev}
   const t = tidyT(s.title), a = s.artist, q = x => x.replace(/["\\]/g, ' ').trim(), ok = r => same([{ name: r.artist?.name }], a) && like(r.title, t); let R = (await dz('', `artist:"${q(a)}" track:"${q(t)}"`)).filter(ok); if (!R.length) R = (await dz('', q(a) + ' ' + q(t))).filter(ok);
   const odd = r => ODD.test(r.title + ' ' + (r.album?.title || '')), exact = r => norm(r.artist?.name) === norm(a); R.sort((x, y) => odd(x) - odd(y) || exact(y) - exact(x) || norm(tidyT(x.title)).length - norm(tidyT(y.title)).length || (y.rank || 0) - (x.rank || 0)); const good = R.some(r => !odd(r)) ? R.filter(r => !odd(r)) : R;
-  const pic = R[0]?.artist?.picture_xl || '', o = { bpm: [], sp: null, face: /\/artist\/[0-9a-f]{12,}\//.test(pic) ? pic : '', prev: good[0]?.preview || '' }; let ids = [...new Set(good.map(r => r.isrc).filter(Boolean))].slice(0, 8), T = ids.length ? await rb('track?ids=' + ids) : [];
+  const pic = R[0]?.artist?.picture_xl || '', o = { bpm: [], sp: null, face: /\/artist\/[0-9a-f]{12,}\//.test(pic) ? pic : '', prev: good[0]?.preview || '', cov: null }; { const g = good.find(r => /\/cover\/[0-9a-f]{12,}\//.test(r.album?.cover_xl || '')); if (g) o.cov = { k: 'dz:' + g.album.id, u: g.album.cover_big || g.album.cover_xl, alb: g.album.title, y: '' }; } let ids = [...new Set(good.map(r => r.isrc).filter(Boolean))].slice(0, 8), T = ids.length ? await rb('track?ids=' + ids) : [];
   if (!T.length) { // not under that code: look through the artist's own songs
     const A = (await rb('artist/search?searchText=' + encodeURIComponent(a))).filter(x => norm(x.name) === norm(a)).slice(0, 3); for (const x of A) { for (let p = 0; p < 5 && !T.length; p++) { const L = await rb(`artist/${x.id}/track?page=${p}&size=50`), hit = L.filter(r => like(r.trackTitle, t)); T = hit.filter(r => !ODD.test(r.trackTitle)); if (!T.length) T = hit; if (L.length < 50) break; } if (T.length) break; } ids = T.map(r => r.id).slice(0, 8); }
   const V = {}; for (const r of T) for (const x of r.artists || []) if (same([{ name: x.name }], a)) { const i = spId(x.href); if (i) V[i] = (V[i] || 0) + (norm(x.name) === norm(a) ? 10 : 1); } o.sp = Object.keys(V).sort((x, y) => V[y] - V[x])[0] || null;
@@ -115,23 +115,25 @@ async function wiki(name, aid) {
   const m = i.extmetadata || {}, doc = new DOMParser().parseFromString(m.Artist?.value || '', 'text/html'); doc.querySelectorAll('script,style').forEach(x => x.remove()); const by = doc.body.textContent.trim().slice(0, 80);
   const kp = await keep(key, i.thumburl, { by, lic: m.LicenseShortName?.value || '', link: i.descriptionurl }); if (kp === null) throw new Error('cover site busy'); if (!kp) return no();
 }
-let busy = false, again = false, late = 0; const soft = async f => { try { return await f(); } catch (e) { if (e.message !== 'cover site busy') throw e; late++; return null; } }; // one stubborn picture shouldn't hold up the rest
- const stale = t => t && Date.now() - t > 30 * DAY, changed = () => dispatchEvent(new Event('artwork'));
-async function sweep() { // fill in whatever is missing, newest songs first
-  if (busy) { again = true; return; } if (!on()) return; busy = true; again = false; late = 0;
-  try {
-    for (const s of Store.songs().filter(s => !s.id.startsWith('st-') && real(s.artist)).sort((a, b) => Store.addedOf(b) - Store.addedOf(a))) {
-      if (!on()) break; const now = Store.get(s.id); if (!now) continue;
-      if (now.art?.k && !M.has(now.art.k)) { if (now.art.k.startsWith('rg:') && await keep(now.art.k, capt(now.art.k.slice(3)))) changed(); continue; }
-      if (now.art && !stale(now.art.none)) continue;
-      const art = await soft(() => find(now)), f = Store.get(s.id); if (art && f && (!f.art || f.art.none) && f.title === now.title && f.artist === now.artist) { const n = { ...f, art }; if (cur?.id === n.id) cur = n; Store.save(n); changed(); }
-    }
-    const A = new Map(); for (const s of Store.songs()) if (real(s.artist) && (!s.id.startsWith('st-') || /Beethoven/.test(s.artist))) { const k = norm(s.artist), o = A.get(k) || [s.artist, null, []]; o[1] ||= s.art?.aid; if (!s.id.startsWith('st-')) o[2].push(s); A.set(k, o); }
-    for (const [k, [n, id, L]] of A) { if (!on()) break; const m = M.get('ar:' + k), p = picked(n), c = checked()[k]; if (p?.d || (p?.u ? m?.pu === p.u : c && Date.now() - c < 180 * DAY && m && (m.u || !stale(m.none)))) continue; if (await soft(async () => { await findFace(n, id, L); return 1; })) saw(k, Date.now()); changed(); }
-    if (late) setTimeout(sweep, sweep.d = Math.min(36e5, (sweep.d || 3e4) * 2)); else sweep.d = 0;
-  } catch (e) { console.warn('Artwork lookup paused', e.message); again = false; setTimeout(sweep, 6e4); }
-  busy = false; if (again) sweep();
-}
+const stale = t => t && Date.now() - t > 30 * DAY, changed = () => dispatchEvent(new Event('artwork'));
+// Covers and artist photos are looked up side by side, so a slow site for one never holds up the other. Both try again later if something was busy.
+function runner(job, delay) { let busy = false, again = false, d = 0, t = 0; const go = async () => { if (busy) { again = true; return; } if (!on()) return; busy = true; again = false; clearTimeout(t); let late = 0; try { late = await job(); } catch (e) { console.warn('Artwork lookup paused', e.message); late = 1; } busy = false; if (again) return go(); if (late) t = setTimeout(go, d = Math.min(36e5, (d || delay) * 2)); else d = 0; }; return go; }
+const covers = runner(async () => { // fill in whatever is missing, newest songs first
+  let late = 0;
+  for (const s of Store.songs().filter(s => !s.id.startsWith('st-') && real(s.artist)).sort((a, b) => Store.addedOf(b) - Store.addedOf(a))) {
+    if (!on()) break; const now = Store.get(s.id); if (!now) continue; const A = now.art;
+    if (A?.k && !M.has(A.k)) { const u = A.k.startsWith('rg:') ? capt(A.k.slice(3)) : A.u; if (u && await keep(A.k, u)) changed(); else late++; continue; }
+    if (A && !(A.none && (A.none < since || stale(A.none)))) continue;
+    let art = null, bad = 0; try { art = await find(now); } catch { bad = 1; }
+    if (!art?.k) try { const c = (await link(now)).cov; if (c && (M.get(c.k)?.u || await keep(c.k, c.u))) art = { ...c, aid: art?.aid }; } catch { bad = 1; }
+    if (!art || bad && !art.k) { late++; continue; }
+    const f = Store.get(s.id); if (f && (!f.art || f.art.none) && f.title === now.title && f.artist === now.artist) { const n = { ...f, art }; if (cur?.id === n.id) cur = n; Store.save(n); changed(); }
+  } return late; }, 3e4);
+const photos = runner(async () => {
+  let late = 0; const A = new Map(); for (const s of Store.songs()) if (real(s.artist) && (!s.id.startsWith('st-') || /Beethoven/.test(s.artist))) { const k = norm(s.artist), o = A.get(k) || [s.artist, null, []]; o[1] ||= s.art?.aid; if (!s.id.startsWith('st-')) o[2].push(s); A.set(k, o); }
+  for (const [k, [n, id, L]] of A) { if (!on()) break; const m = M.get('ar:' + k), p = picked(n), c = checked()[k]; if (p?.d || (p?.u ? m?.pu === p.u : c && Date.now() - c < 180 * DAY && m && (m.u || !stale(m.none)))) continue; try { await findFace(n, id, L); saw(k, Date.now()); changed(); } catch { late++; } } return late; }, 2e4);
+const since = ls.get('clib') || (ls.set('clib', Date.now()), Date.now()); // songs with no cover from before the bigger search get another look, except where you removed it yourself
+const sweep = () => { covers(); photos(); };
 const search = async q => { const j = await MB('release-group', `query=${encodeURIComponent(lu(q))}&limit=24`); return (j['release-groups'] || []).map(g => ({ id: g.id, t: g.title, a: (g['artist-credit'] || []).map(c => c.name).join(', '), y: (g['first-release-date'] || '').slice(0, 4) })); };
 async function pick(s, g) { const k = 'rg:' + g.id; if (!M.get(k)?.u && !await keep(k, capt(g.id))) return false; Store.save({ ...Store.get(s.id), art: { k, alb: g.t, y: g.y } }); return true; }
 async function photo(s, file) { const u = URL.createObjectURL(file), i = new Image(); i.src = u; await i.decode(); const n = Math.min(i.width, i.height), c = document.createElement('canvas'); c.width = c.height = 400; c.getContext('2d').drawImage(i, (i.width - n) / 2, (i.height - n) / 2, n, n, 0, 0, 400, 400); URL.revokeObjectURL(u); const d = c.toDataURL('image/jpeg', .82); Store.save({ ...Store.get(s.id), art: { d, c: await color(d) } }); }
