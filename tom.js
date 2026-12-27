@@ -145,8 +145,7 @@ window.TOMS = [
 ["ug44555","Wish You Were Here","Pink Floyd",1773849777000,"Chords","pink-floyd/wish-you-were-here-chords-44555"],
 ["ug2923739","Nothing Has Changed","The Polar Boys",1723046435000,"Chords","the-polar-boys/nothing-has-changed-chords-2923739"],
 ["ug3224867","A Letter to My Younger Self","Quinn XCII",1721232022000,"Chords","quinn-xcii/a-letter-to-my-younger-self-chords-3224867"],
-["ugp23852262","Bartender","Quinn XCII",1729785692000,"Chords","","Personal","ug5479164"],
-["ug5479164","Bartender","Quinn XCII",1729785693000,"Chords","quinn-xcii/bartender-chords-5479164","Public",0],
+["ug5479164","Bartender","Quinn XCII",1729785693000,"Chords","quinn-xcii/bartender-chords-5479164"],
 ["ug5323536","Melt","Quinn XCII",1721923228000,"Chords","quinn-xcii/melt-chords-5323536"],
 ["ug4607693","Reichenbach Falls","Racing Mount Pleasant",1796403794000,"Chords","racing-mount-pleasant/reichenbach-falls-chords-4607693"],
 ["ug6616829","Your New Place","Racing Mount Pleasant",1796317392000,"Tab","racing-mount-pleasant/your-new-place-tabs-6616829"],
@@ -193,7 +192,6 @@ window.TOMS = [
 ["ug5091142","City Never Sleeps","Tourism",1725292860000,"Chords","tourism/city-never-sleeps-chords-5091142"],
 ["ug2484415","Legend","twenty one pilots",1723564848000,"Chords","twenty-one-pilots/legend-chords-2484415"],
 ["ug2524656","I Love You So","The Walters",1724342452000,"Official","the-walters/i-love-you-so-official-2524656"],
-["ugp25212044","Sunburns","West 22nd",1741021345000,"Chords",""],
 ["ug2217551","Violet","Wild Party",1727366478000,"Chords","wild-party/violet-chords-2217551"],
 ["ug5167297","Hallmarks","Your Neighbors",1744387353000,"Chords","your-neighbors-us-tennessee/hallmarks-chords-5167297"]
 ].map(([id, title, artist, added, srcType, page, part, of]) => ({ id, kind: 'chords', sec: 'g', title, artist, body: '', capo: 0, tempo: 0, fav: false, added, srcType, src: page ? 'https://tabs.ultimate-guitar.com/tab/' + page : 'https://www.ultimate-guitar.com/user/mytabs', ...(part ? { part } : {}), ...(of ? { of } : {}) }));
