@@ -44,9 +44,9 @@ async function color(src) {
 
 // ---- Saving ----
 async function keep(k, url, extra = {}) {
-  let rec; try { const r = await fetch(url); if (r.status === 404) return false; if (!r.ok) throw new Error(r.status); const b = await r.blob(); if (!/^image/.test(b.type)) throw new Error('type'); rec = { ...extra, type: b.type, buf: await b.arrayBuffer() }; const u = URL.createObjectURL(b); rec.c = await color(u).catch(() => '#333338'); M.set(k, { ...rec, buf: 0, u }); }
+  let rec; try { const r = await fetch(url); if (r.status === 404) return false; if (r.status === 429 || r.status >= 500) return null; if (!r.ok) throw new Error(r.status); const b = await r.blob(); if (!/^image/.test(b.type)) throw new Error('type'); rec = { ...extra, type: b.type, buf: await b.arrayBuffer() }; const u = URL.createObjectURL(b); rec.c = await color(u).catch(() => '#333338'); M.set(k, { ...rec, buf: 0, u }); }
   catch { // some image servers refuse scripted reads: show the picture directly and let the service worker hold on to it
-    if (!await new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth > 1); i.onerror = () => r(false); i.src = url; })) return false; rec = { ...extra, src: url, c: '#333338' }; M.set(k, { ...rec, u: url }); }
+    if (!await new Promise(r => { const i = new Image(); i.onload = () => r(i.naturalWidth > 1); i.onerror = () => r(false); i.src = url; })) return null; rec = { ...extra, src: url, c: '#333338' }; M.set(k, { ...rec, u: url }); }
   await Store.putImg(k, rec); return true;
 }
 async function boot() { for (const [k, r] of await Store.imgs()) { if (r.buf) M.set(k, { ...r, buf: 0, u: URL.createObjectURL(new Blob([r.buf], { type: r.type })) }); else if (r.src) M.set(k, { ...r, u: r.src }); else M.set(k, r); } }
@@ -57,12 +57,13 @@ const MB = (p, q) => api(`https://musicbrainz.org/ws/2/${p}?${q}&fmt=json`), lu 
 const same = (cr, a) => (cr || []).some(c => { const x = norm(c.name || c.artist?.name), y = norm(a); return x === y || (y.length > 3 && (x.includes(y) || y.includes(x))); });
 async function find(s) {
   const t = tidyT(s.title), a = s.artist, G = new Map(), exact = cr => (cr || []).some(c => norm(c.name) === norm(a) || norm(c.artist?.name) === norm(a)); let aid = null;
-  const add = (g, date, cr, type) => { if (!g?.id) return; aid ||= (cr || []).find(c => same([c], a))?.artist?.id; const pen = ({ Album: 0, EP: 1, Single: 1.5 })[g['primary-type'] || type] ?? 3, p = pen + 5 * (g['secondary-types'] || []).length + (exact(cr) ? 0 : 20); const o = G.get(g.id); if (!o || (date || '9') < o.date) G.set(g.id, { id: g.id, title: g.title, date: date || '9', p }); };
+  const add = (g, date, cr, type, rc) => { if (!g?.id) return; aid ||= (cr || []).find(c => same([c], a))?.artist?.id; const pen = ({ Album: 0, EP: 1, Single: 1.5 })[g['primary-type'] || type] ?? 3, p = pen + 5 * (g['secondary-types'] || []).length + (exact(cr) ? 0 : 20) + (rc && !same(rc, a) ? 10 : 0); // an album by "Various Artists" is a hits collection, whatever its label says
+    const o = G.get(g.id); if (!o || (date || '9') < o.date) G.set(g.id, { id: g.id, title: g.title, date: date || '9', p }); };
   // Studio albums first: a famous song has hundreds of live and best-of versions that would crowd the real one out
-  const ask = `recording:"${lu(t)}" AND artist:"${lu(a)}" AND status:official`, take1 = j => { for (const r of j.recordings || []) if (same(r['artist-credit'], a) && (norm(tidyT(r.title)) === norm(t) || norm(r.title).startsWith(norm(t)))) for (const x of r.releases || []) add({ ...x['release-group'], title: x['release-group']?.title || x.title }, x.date, r['artist-credit']); };
+  const ask = `recording:"${lu(t)}" AND artist:"${lu(a)}" AND status:official`, take1 = j => { for (const r of j.recordings || []) if (same(r['artist-credit'], a) && (norm(tidyT(r.title)) === norm(t) || norm(r.title).startsWith(norm(t)))) for (const x of r.releases || []) add({ ...x['release-group'], title: x['release-group']?.title || x.title }, x.date, r['artist-credit'], null, x['artist-credit']); };
   take1(await MB('recording', `query=${encodeURIComponent(ask + ' AND primarytype:album AND NOT secondarytype:(live OR compilation OR remix OR soundtrack OR demo OR interview)')}&limit=25`)); if (![...G.values()].some(g => g.p < 5)) take1(await MB('recording', `query=${encodeURIComponent(ask)}&limit=60`));
   if (!G.size) { const j = await MB('release-group', `query=${encodeURIComponent(`releasegroup:"${lu(t)}" AND artist:"${lu(a)}"`)}&limit=10`); for (const g of j['release-groups'] || []) if (same(g['artist-credit'], a)) add(g, g['first-release-date'], g['artist-credit']); }
-  for (const g of [...G.values()].sort((x, y) => x.p - y.p || x.date.localeCompare(y.date)).slice(0, 5)) { const k = 'rg:' + g.id; if (M.get(k)?.u || await keep(k, capt(g.id))) return { k, alb: g.title, y: g.date.slice(0, 4).replace('9', '') && /^\d{4}/.test(g.date) ? g.date.slice(0, 4) : '', aid }; }
+  for (const g of [...G.values()].sort((x, y) => x.p - y.p || x.date.localeCompare(y.date)).slice(0, 5)) { const k = 'rg:' + g.id; let ok = !!M.get(k)?.u; for (let n = 0; !ok && n < 3; n++) { ok = await keep(k, capt(g.id)); if (ok !== null) break; await wait(2500 * (n + 1)); } if (ok === null) throw new Error('cover site busy'); if (ok) return { k, alb: g.title, y: g.date.slice(0, 4).replace('9', '') && /^\d{4}/.test(g.date) ? g.date.slice(0, 4) : '', aid }; }
   return { none: Date.now(), aid };
 }
 async function findFace(name, aid) {
@@ -72,20 +73,22 @@ async function findFace(name, aid) {
   if (!f) { const q = R.find(r => r.type === 'wikidata')?.url.resource.match(/Q\d+/)?.[0]; if (q) f = (await api(`https://www.wikidata.org/w/api.php?action=wbgetclaims&entity=${q}&property=P18&format=json&origin=*`)).claims?.P18?.[0]?.mainsnak?.datavalue?.value; } if (!f) return no();
   try { f = decodeURIComponent(f); } catch {} const j = await api(`https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent('File:' + f)}&prop=imageinfo&iiprop=url%7Cextmetadata&iiextmetadatafilter=Artist%7CLicenseShortName&iiurlwidth=1000&format=json&origin=*`), i = Object.values(j.query?.pages || {})[0]?.imageinfo?.[0]; if (!i?.thumburl) return no();
   const m = i.extmetadata || {}, doc = new DOMParser().parseFromString(m.Artist?.value || '', 'text/html'); doc.querySelectorAll('script,style').forEach(x => x.remove()); const by = doc.body.textContent.trim().slice(0, 80);
-  if (!await keep(key, i.thumburl, { by, lic: m.LicenseShortName?.value || '', link: i.descriptionurl })) return no();
+  const kp = await keep(key, i.thumburl, { by, lic: m.LicenseShortName?.value || '', link: i.descriptionurl }); if (kp === null) throw new Error('cover site busy'); if (!kp) return no();
 }
-let busy = false, again = false; const stale = t => t && Date.now() - t > 30 * DAY, changed = () => dispatchEvent(new Event('artwork'));
+let busy = false, again = false, late = 0; const soft = async f => { try { return await f(); } catch (e) { if (e.message !== 'cover site busy') throw e; late++; return null; } }; // one stubborn picture shouldn't hold up the rest
+ const stale = t => t && Date.now() - t > 30 * DAY, changed = () => dispatchEvent(new Event('artwork'));
 async function sweep() { // fill in whatever is missing, newest songs first
-  if (busy) { again = true; return; } if (!on()) return; busy = true; again = false;
+  if (busy) { again = true; return; } if (!on()) return; busy = true; again = false; late = 0;
   try {
     for (const s of Store.songs().filter(s => !s.id.startsWith('st-') && real(s.artist)).sort((a, b) => Store.addedOf(b) - Store.addedOf(a))) {
       if (!on()) break; const now = Store.get(s.id); if (!now) continue;
       if (now.art?.k && !M.has(now.art.k)) { if (now.art.k.startsWith('rg:') && await keep(now.art.k, capt(now.art.k.slice(3)))) changed(); continue; }
       if (now.art && !stale(now.art.none)) continue;
-      const art = await find(now), f = Store.get(s.id); if (f && (!f.art || f.art.none) && f.title === now.title && f.artist === now.artist) { const n = { ...f, art }; if (cur?.id === n.id) cur = n; Store.save(n); changed(); }
+      const art = await soft(() => find(now)), f = Store.get(s.id); if (art && f && (!f.art || f.art.none) && f.title === now.title && f.artist === now.artist) { const n = { ...f, art }; if (cur?.id === n.id) cur = n; Store.save(n); changed(); }
     }
     const A = new Map(); for (const s of Store.songs()) if (real(s.artist) && (!s.id.startsWith('st-') || /Beethoven/.test(s.artist))) A.set(norm(s.artist), [s.artist, s.art?.aid || A.get(norm(s.artist))?.[1]]);
-    for (const [k, [n, id]] of A) { if (!on()) break; const m = M.get('ar:' + k); if (m && (m.u || !stale(m.none))) continue; await findFace(n, id); changed(); }
+    for (const [k, [n, id]] of A) { if (!on()) break; const m = M.get('ar:' + k); if (m && (m.u || !stale(m.none))) continue; await soft(() => findFace(n, id)); changed(); }
+    if (late) setTimeout(sweep, sweep.d = Math.min(36e5, (sweep.d || 3e4) * 2)); else sweep.d = 0;
   } catch (e) { console.warn('Artwork lookup paused', e.message); again = false; setTimeout(sweep, 6e4); }
   busy = false; if (again) sweep();
 }
