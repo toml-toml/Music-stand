@@ -1,7 +1,7 @@
 document.body.classList.toggle('plain', !ls.get('glass', true)); document.body.classList.toggle('dsm', ls.get('dsm', true));
 // Start up, and keep the offline copy fresh.
 setBpm(bpm); home();
-Store.boot().then(() => { refresh(); welcome(); return Art.boot(); }).then(() => { dispatchEvent(new Event('artwork')); setTimeout(Art.sweep, 1500); setTimeout(Tempo.sweep, 6000); Cloud.start(); Gear.start(); setTimeout(prep, 400); });
+(Store.ready = Store.boot()).then(() => { refresh(); welcome(); return Art.boot(); }).then(() => { dispatchEvent(new Event('artwork')); setTimeout(Art.sweep, 1500); setTimeout(Tempo.sweep, 6000); Cloud.start(); Gear.start(); setTimeout(prep, 400); });
 // Work out every song's key, color and cover in short bursts while nothing else is happening, so lists open instantly
 function prep() { const L = Store.songs(); let i = 0; (function go() { const t = performance.now(); while (i < L.length && performance.now() - t < 6) { const s = L[i++]; info(s); Art.print(s); img(s, 1); } if (i < L.length) setTimeout(go, 24); })(); }
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; if (!$('home').hidden && !picking && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) home(); else if (cur?.kind === 'score') scoreView.lay?.(); });
