@@ -205,7 +205,7 @@ function front() {
 }
 const folderTab = f => { const L = Store.inFolder(f); return `<button class="ftab" data-fo="${esc(f)}" style="--h:${L[0] ? Art.print(L[0]).hue : 250}"><span class="fan">${L.slice(0, 3).map(s => `<img src="${esc(Art.cover(s).u)}" alt="">`).join('')}</span><b>${esc(f)}</b><span>${L.length} ${L.length === 1 ? 'song' : 'songs'}</span></button>`; };
 // The order you drag the sheets into is kept, and synced like everything else. Songs added later go in front.
-const deckIds = () => Store.own.get('gear-deck-' + sec), arranged = D => { const o = deckIds(); if (!o?.ids?.length) return D.slice(0, 12); const M = new Map(mineNow().map(s => [s.id, s])), I = new Set(o.ids), rest = D.filter(s => !I.has(s.id)); return [...rest.filter(s => Store.addedOf(s) > o.at), ...o.ids.map(i => M.get(i)).filter(Boolean), ...rest.filter(s => !(Store.addedOf(s) > o.at))].slice(0, Math.max(12, o.ids.length + 4)); };
+const deckIds = () => Store.own.get('gear-deck-' + sec), arranged = D => { const o = deckIds(); D = D.filter(s => !empty(s)); if (!o?.ids?.length) return D.slice(0, 12); const M = new Map(mineNow().map(s => [s.id, s])), I = new Set(o.ids), rest = D.filter(s => !I.has(s.id)); return [...rest.filter(s => Store.addedOf(s) > o.at), ...o.ids.map(i => M.get(i)).filter(Boolean), ...rest.filter(s => !(Store.addedOf(s) > o.at))].slice(0, Math.max(12, o.ids.length + 4)); };
 let deckTouch = 0; const deckUsed = {}; // until you move it, the deck opens on the first sheet
 function deck() { // sheets turn slightly as they pass; the page takes the color of the one in front
   const d = $('deck'); let C = [...d.children]; if (!C.length) return; const still = matchMedia('(prefers-reduced-motion:reduce)').matches; let raf = 0, last = null, up = null;
@@ -301,7 +301,16 @@ function openSong(id, set = null) {
 // ===== Chord and tab sheet =====
 let size = ls.get('size', 18), simple = ls.get('simple', false), cols = ls.get('cols', false), sc = null, lock = null, seqNow = [];
 const scr = () => `${ic('dn')}<span>Scroll</span><b class="spn">${cur?.speed || 8}</b>`, trT = n => (n > 0 ? '+' : '−') + Math.abs(n);
+// A song whose words and chords aren't in yet: open its page, copy, come back and paste. It leaves the To Fill In folder by itself.
+const TODO = 'To Fill In', empty = s => s.kind === 'chords' && !(s.body || '').trim(), filled = s => { if (Store.inFolder(TODO).some(x => x.id === s.id)) { Store.takeOut(TODO, [s.id]); if (!Store.inFolder(TODO).length) Store.deleteFolder(TODO); } };
+function fillIn(t) { t = t.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/\[\/?(ch|tab)\]/gi, '').replace(/^\s*\n/, '').trimEnd(); if (!t.trim()) return toast('Nothing copied yet'); if (/^https?:\/\/\S+$/.test(t.trim())) return toast('That’s a link. Copy the chords or tab itself.'); const m = Mu.sheet(t).meta, id = cur.id; patch({ body: t, ...(m.capo ? { capo: m.capo } : {}), ...(m.tempo && !cur.tempo ? { tempo: m.tempo } : {}) }); filled(cur); openSong(id, setNow); toast('Added', 'Undo', () => { const s = Store.get(id); if (!s) return; Store.save({ ...s, body: '' }); Store.addTo(TODO, [id]); if (cur?.id === id) openSong(id, setNow); }); }
+function emptyView() {
+  leave = null; hue(Art.print(cur).hue); $('tools').hidden = true; const u = /^https:\/\/([\w-]+\.)?ultimate-guitar\.com\//.test(cur.src || '') ? cur.src : '';
+  $('play').innerHTML = head(cur, `<span>${cur.srcType || 'Chords'}</span>${cur.tempo ? `<span>Tempo <b>${esc(cur.tempo)}</b></span>` : ''}`) + `<div class="sheet u"><div class="fillin">${u ? `<a class="cta" href="${esc(u)}" target="_blank" rel="noopener">Open on Ultimate Guitar</a>` : ''}<button class="${u ? 'sec' : 'cta'}" id="fl1">Paste</button><button class="sec" id="fl2">Type or Edit</button></div><p class="mute">${u ? 'Copy the chords or tab there, come back and tap Paste.' : 'Copy the chords or tab, then tap Paste.'}${cur.srcType === 'Official' ? ' This is an official tab, so it may need a paid plan to open.' : ''}</p></div>`;
+  $('fl1').onclick = async () => { let t; try { t = await navigator.clipboard.readText(); } catch { editor(cur); return; } fillIn(t); }; $('fl2').onclick = () => editor(cur); $('play').onclick = null;
+}
 function chordView() {
+  if (empty(cur)) return emptyView();
   leave = () => scroll(false); hue(Art.print(cur).hue); const pl = $('play'), isG = sec === 'g', p = Mu.sheet(cur.body || ''), k = Mu.key(p.seq), type = Store.typeOf(cur);
   const sound = (cur.capo || 0) + (cur.tr || 0), capo = cur.capoNow ?? cur.capo ?? 0, n = isG ? sound - capo : sound, sk = k && { root: Mu.mod(k.root + sound), mode: k.mode }, flat = Mu.useFlats(k && { root: Mu.mod(k.root + n), mode: k.mode });
   const f = c => { const x = Mu.shift(c, n, flat); return simple ? Mu.simplify(x) : x; }; seqNow = p.seq.map(f); const uniq = [...new Set(seqNow)];
@@ -341,6 +350,7 @@ function scroll(on) {
   if (!$('s1') && $('t1') && $('t3')) { $('t1').classList.toggle('on', on); $('t1').innerHTML = on ? ic('pause') : scr(); ['t2', 't3', 't4'].forEach(i => $(i).hidden = !on); $('t3').textContent = 'Speed ' + (cur?.speed || 8); }
 }
 const awake = () => { try { navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => {}); } catch {} };
+addEventListener('paste', e => { if (!cur || !empty(cur) || /INPUT|TEXTAREA/.test(e.target.tagName) || $('dlg').open) return; e.preventDefault(); fillIn(e.clipboardData.getData('text/plain')); }); // Cmd+V or Ctrl+V on an empty song
 addEventListener('keydown', e => { // page-turner pedals send these keys
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dlg').open || !cur || Ink.on) return; const pg = document.querySelector('.pages') || ($('sv').classList.contains('off') ? $('play') : $('sv')), x = pg.classList.contains('pages'), h = (x ? pg.clientWidth : pg.clientHeight) * .85, k = e.key, d = ['PageDown', 'ArrowRight', 'ArrowDown'].includes(k) ? 1 : ['PageUp', 'ArrowLeft', 'ArrowUp'].includes(k) ? -1 : 0;
   if (d) pg.scrollBy({ [x ? 'left' : 'top']: h * d, behavior: 'smooth' }); else if (k === ' ' && e.target.tagName !== 'BUTTON') $('t1')?.click(); else return; e.preventDefault();
@@ -385,7 +395,7 @@ function editor(s) {
     if (s?.tempo && !n.tempo) n.bt = Date.now() + 1e13; else if (n.tempo || !s || s.title !== n.title || s.artist !== n.artist) delete n.bt; // cleared on purpose stays blank
     if (txt) { n.body = x.body; n.capo = num(x.capo) ?? (s ? 0 : m.capo ?? 0); if (s) { if (n.capo !== (s.capo || 0)) delete n.capoNow; if ($('e-type').value) n.type = $('e-type').value; else delete n.type; } }
     if (n.tab) { n.tempo ||= n.tab.bpm; n.tab = { ...n.tab, bpm: Math.max(30, Math.min(260, n.tempo)) }; n.tex = Tab.tex(n.tab); }
-    const put = $('e-fold')?.value; Store.save(n, true); if (put) Store.addTo(put, [n.id]); Art.sweep(); Tempo.sweep(); if (!s) ls.set('draft', null); D.close(); if (s && !cur) home(); else openSong(n.id, cur ? setNow : put && put === folder ? mkSet() : null);
+    const put = $('e-fold')?.value; Store.save(n, true); if (s && empty(s) && !empty(n)) filled(n); if (put) Store.addTo(put, [n.id]); Art.sweep(); Tempo.sweep(); if (!s) ls.set('draft', null); D.close(); if (s && !cur) home(); else openSong(n.id, cur ? setNow : put && put === folder ? mkSet() : null);
   };
   if (!D.open) D.showModal();
 }
@@ -412,7 +422,7 @@ async function take(files) {
   if (put && got.length) Store.addTo(put, got); Art.sweep(); Tempo.sweep(); if (n) { $('dlg').onclose = null; $('dlg').close(); } if (last && n === 1) openSong(last, put ? mkSet() : null); else if (n) home('songs');
   toast((n ? `Added ${n} ${n === 1 ? 'song' : 'songs'}.` : '') + (bad.length ? ` Could not open ${bad.join(', ')}.` : ''));
 }
-async function restore(j) { let n = 0; if (!j || !Array.isArray(j.songs)) throw new Error('not a backup'); for (const s of j.songs) { if (!s || typeof s.id !== 'string' || !/^[\w-]+$/.test(s.id)) continue; const { file, ...r } = s; if (file) await Store.putFile(r.id, { b64: file }); Store.save(r); if (r.kind !== 'folder') n++; } return n; }
+async function restore(j) { let n = 0; if (!j || !Array.isArray(j.songs)) throw new Error('not a backup'); for (const s of j.songs) { if (!s || typeof s.id !== 'string' || !/^[\w-]+$/.test(s.id)) continue; const { file, ...r } = s, was = Store.get(r.id); if (r.src && empty(r) && was) continue; if (r.kind === 'folder' && r.id === 'fugtodo') r.ids = (r.ids || []).filter(i => { const x = Store.get(i); return x && empty(x); }); if (file) await Store.putFile(r.id, { b64: file }); Store.save(r); if (r.kind !== 'folder') n++; } return n; }
 async function backup() {
   const o = []; for (const s of Store.own.values()) if (!s.deleted) { const c = { ...s }; if (s.parts) try { c.file = await Store.fileFor(s); } catch {} o.push(c); }
   if (!o.some(s => s.kind !== 'folder')) return toast('Nothing to back up yet. Add a song first.'); const data = JSON.stringify({ app: 'music-stand', songs: o }), filename = 'music-stand-backup.json';
