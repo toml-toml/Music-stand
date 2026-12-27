@@ -138,5 +138,8 @@ const search = async q => { const j = await MB('release-group', `query=${encodeU
 async function pick(s, g) { const k = 'rg:' + g.id; if (!M.get(k)?.u && !await keep(k, capt(g.id))) return false; Store.save({ ...Store.get(s.id), art: { k, alb: g.t, y: g.y } }); return true; }
 async function photo(s, file) { const u = URL.createObjectURL(file), i = new Image(); i.src = u; await i.decode(); const n = Math.min(i.width, i.height), c = document.createElement('canvas'); c.width = c.height = 400; c.getContext('2d').drawImage(i, (i.width - n) / 2, (i.height - n) / 2, n, n, 0, 0, 400, 400); URL.revokeObjectURL(u); const d = c.toDataURL('image/jpeg', .82); Store.save({ ...Store.get(s.id), art: { d, c: await color(d) } }); }
 addEventListener('online', () => sweep());
-return { sealed, link, picked, people, setFace, shot, cover, own, print, symbol, HUE, POS, hex, face, boot, sweep, search, pick, photo, recs, norm, real, drawn, tidyT };
+const songs = async q => { // songs matching what was typed, with small covers
+  let L; try { L = (await dz('', q, 30)).map(r => ({ t: r.title_short || r.title, a: r.artist?.name || '', c: r.album?.cover_medium || '' })); } catch { const r = await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(q)); L = (await r.json()).results.map(r => ({ t: r.trackName, a: r.artistName, c: r.artworkUrl100 || '' })); }
+  const S = new Set(); return L.filter(r => { const k = norm(tidyT(r.t)) + '|' + norm(r.a); if (!r.t || S.has(k)) return false; S.add(k); return true; }).slice(0, 15); };
+return { songs, sealed, link, picked, people, setFace, shot, cover, own, print, symbol, HUE, POS, hex, face, boot, sweep, search, pick, photo, recs, norm, real, drawn, tidyT };
 })();

@@ -61,7 +61,7 @@ async function connect() {
 }
 
 // For sync: take in another device's copy as is, and list or keep files without holding them all in memory.
-const merge = s => { own.set(s.id, s); tx('songs', o => o.put(s, s.id)).catch(() => {}); };
+const merge = s => { own.set(s.id, s); window.partsStale?.(); tx('songs', o => o.put(s, s.id)).catch(() => {}); };
 const fileIds = () => tx('files', s => s.getAllKeys(), 'readonly').catch(() => Object.keys(mem));
 const keepFile = (id, b64) => tx('files', s => s.put({ b64, synced: true }, id)).catch(() => { mem[id] = { b64, synced: true }; });
 
@@ -88,5 +88,5 @@ function deleteFolder(f) { const ids = idsOf(f); drop(f); return () => setIds(f,
 const putImg = (k, v) => tx('files', s => s.put(v, 'img:' + k)).catch(() => {});
 const imgs = () => idb ? new Promise(ok => { const o = [], q = idb.transaction('files').objectStore('files').openCursor(IDBKeyRange.bound('img:', 'img:\uffff')); q.onsuccess = () => { const c = q.result; if (!c) return ok(o); o.push([c.key.slice(4), c.value]); c.continue(); }; q.onerror = () => ok(o); }) : Promise.resolve([]);
 Object.assign(window, { Store: { merge, fileIds, keepFile, putImg, imgs, addedOf, folders, inFolder, addTo, takeOut, order, addFolder, renameFolder, deleteFolder, own, get state() { return state; }, songs, get, save, fileFor, putFile, getLocal, secOf, typeOf, PART,
-  async boot() { idb = await open; if (idb) try { (await tx('songs', o => o.getAll(), 'readonly')).forEach(s => own.has(s.id) || own.set(s.id, s)); } catch {} connect(); } } });
+  async boot() { idb = await open; if (idb) try { (await tx('songs', o => o.getAll(), 'readonly')).forEach(s => own.has(s.id) || own.set(s.id, s)); } catch {} window.partsStale?.(); connect(); } } });
 }
