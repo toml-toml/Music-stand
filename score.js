@@ -50,6 +50,7 @@ async function scoreView() {
   try {
     const f = cur.tex ? null : Store.fileFor(cur), a = await engine(), data = f && await f; if (my !== run) return;
     a.isLooping = false; a.playbackRange = null; a.playbackSpeed = 1; a.metronomeVolume = 0; a.countInVolume = 0; a.settings.display.scale = ls.get('zoom', P ? 1.25 : 1.05); a.settings.display.staveProfile = alphaTab.StaveProfile[P ? 'Score' : ls.get('stave', 'Default')]; a.updateSettings();
+    a.settings.notation.elements.set(alphaTab.NotationElement.EffectLetRing, !cur.tab); a.settings.notation.elements.set(alphaTab.NotationElement.GuitarTuning, !cur.tab || !!cur.tab.tun);
     if (cur.tex) a.tex(cur.tex); else a.load(Snd.bytes(data));
   } catch (e) { console.error(e); err(e.message); }
 }

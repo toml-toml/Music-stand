@@ -1,8 +1,8 @@
 // Keeps the whole app on the device so it opens with no connection. Raise the number in V whenever any file changes.
-const V = 'music-stand-19', FILES = ['./', 'index.html', 'font.css', 'alphatab.js', 'amp.js', 'app.js', 'art.js', 'audio.js', 'bravura.js', 'cloud.js', 'drums.js', 'kit.js', 'scan.js', 'gear.js', 'icon.png', 'ink.js', 'learn.js', 'music.js', 'pdf.js', 'pdfworker.js', 'samples.js', 'score.js', 'songs.js', 'soundfont.js', 'start.js', 'store.js', 'tempo.js', 'style.css', 'theory.js', 'units.js', 'manifest.json'];
+const V = 'music-stand-20', FILES = ['./', 'index.html', 'font.css', 'alphatab.js', 'amp.js', 'app.js', 'art.js', 'audio.js', 'bravura.js', 'cloud.js', 'drums.js', 'kit.js', 'scan.js', 'gear.js', 'icon.png', 'ink.js', 'learn.js', 'music.js', 'pdf.js', 'pdfworker.js', 'samples.js', 'score.js', 'songs.js', 'soundfont.js', 'start.js', 'store.js', 'tab.js', 'tempo.js', 'style.css', 'theory.js', 'units.js', 'manifest.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V && x.startsWith('music-stand')).map(x => caches.delete(x)))).then(() => self.clients.claim())));
-const PIC = /(^|\.)(coverartarchive\.org|archive\.org|wikimedia\.org)$/;
+const PIC = /(^|\.)(coverartarchive\.org|archive\.org|wikimedia\.org|scdn\.co|spotifycdn\.com|dzcdn\.net)$/;
 self.addEventListener('fetch', e => {
   const q = e.request; if (q.method !== 'GET') return;
   if (PIC.test(new URL(q.url).hostname)) { if (q.destination === 'image') e.respondWith(caches.open('ms-art').then(async c => await c.match(q.url) || fetch(q).then(r => { if ((r.ok || r.type === 'opaque') && !/front-250/.test(q.url)) c.put(q.url, r.clone()); return r; }))); return; }

@@ -32,7 +32,9 @@ function drawn(s) {
 }
 const own = s => s.art?.d ? { u: s.art.d, c: s.art.c } : s.art?.k ? M.get(s.art.k) : null;
 const cover = s => own(s) || drawn(s);
-const face = a => { const m = M.get('ar:' + norm(a)); return m && m.u ? m : null; };
+// A photo you chose yourself is one small record, so it syncs and is never replaced by a lookup
+const faces = () => Store.own.get('gear-faces')?.f || {}, picked = a => faces()[norm(a)] || null;
+const face = a => { const p = picked(a); if (p?.d) return { u: p.d, c: p.c }; const m = M.get('ar:' + norm(a)); return m && m.u ? m : null; };
 
 // ---- Main color of a picture, dark enough for white text ----
 async function color(src) {
@@ -69,7 +71,42 @@ async function find(s) {
   for (const g of [...G.values()].sort((x, y) => x.p - y.p || x.date.localeCompare(y.date)).slice(0, 5)) { const k = 'rg:' + g.id; let ok = !!M.get(k)?.u; for (let n = 0; !ok && n < 3; n++) { ok = await keep(k, capt(g.id)); if (ok !== null) break; await wait(2500 * (n + 1)); } if (ok === null) throw new Error('cover site busy'); if (ok) return { k, alb: g.title, y: g.date.slice(0, 4).replace('9', '') && /^\d{4}/.test(g.date) ? g.date.slice(0, 4) : '', aid }; }
   return { none: Date.now(), aid };
 }
-async function findFace(name, aid) {
+// ---- Spotify, by way of open lookups that need no account: Deezer's search gives a song's recording code, ReccoBeats turns that into Spotify's artist and tempo, and Spotify's own link preview gives the artist's photo.
+// Some sites only answer through an old script-tag trick. That runs in a sealed frame with no access to this app or its saved data.
+const sealed = url => new Promise((ok, no) => { const f = document.createElement('iframe'), key = 'k' + Math.random().toString(36).slice(2); f.sandbox = 'allow-scripts'; f.hidden = true; const end = v => { removeEventListener('message', on); clearTimeout(t); f.remove(); v ? ok(v) : no(new Error('no answer')); }, on = e => { if (e.source === f.contentWindow && e.data?.key === key) { try { end(JSON.parse(e.data.j)); } catch { end(null); } } }, t = setTimeout(() => end(null), 12000); addEventListener('message', on); f.srcdoc = `<script>function cb(d){parent.postMessage({key:'${key}',j:JSON.stringify(d)},'*')}<\/script><script onerror="cb(null)" src="${esc(url + '&callback=cb')}"><\/script>`; document.body.append(f); });
+const dz = async (kind, q, n = 25) => { const j = await sealed(`https://api.deezer.com/search${kind}?q=${encodeURIComponent(q)}&limit=${n}&output=jsonp`); if (j.error) throw new Error('search busy'); return j.data || []; };
+let rbAt = 0; async function rb(path) { for (let i = 0; ; i++) { const t = Date.now(), at = Math.max(t, rbAt); rbAt = at + 350; await wait(at - t); const r = await fetch('https://api.reccobeats.com/v1/' + path); if (r.ok) return (await r.json()).content || []; if (r.status === 404 || r.status === 400) return []; if (i > 2) throw new Error('tempo site busy'); await wait(1500 * (i + 1)); } }
+const ODD = /\b(live|remix|karaoke|instrumental|cover|covers|tribute|sped|slowed|demo|nightcore|8d|made famous|originally performed)\b/i, spId = u => /artist\/([A-Za-z0-9]{10,})/.exec(u || '')?.[1], links = new Map();
+const like = (x, t) => { const a = norm(tidyT(x)), b = norm(t); return !!b && (a === b || (b.length > 4 && a.startsWith(b))); };
+function link(s) { const k = sk(s); if (!links.has(k)) links.set(k, link1(s).catch(e => { links.delete(k); throw e; })); return links.get(k); }
+async function link1(s) { // {bpm: [tempos], sp: Spotify artist id, face, prev}
+  const t = tidyT(s.title), a = s.artist, q = x => x.replace(/["\\]/g, ' ').trim(), ok = r => same([{ name: r.artist?.name }], a) && like(r.title, t); let R = (await dz('', `artist:"${q(a)}" track:"${q(t)}"`)).filter(ok); if (!R.length) R = (await dz('', q(a) + ' ' + q(t))).filter(ok);
+  const odd = r => ODD.test(r.title + ' ' + (r.album?.title || '')), exact = r => norm(r.artist?.name) === norm(a); R.sort((x, y) => odd(x) - odd(y) || exact(y) - exact(x) || norm(tidyT(x.title)).length - norm(tidyT(y.title)).length || (y.rank || 0) - (x.rank || 0)); const good = R.some(r => !odd(r)) ? R.filter(r => !odd(r)) : R;
+  const pic = R[0]?.artist?.picture_xl || '', o = { bpm: [], sp: null, face: /\/artist\/[0-9a-f]{12,}\//.test(pic) ? pic : '', prev: good[0]?.preview || '' }; let ids = [...new Set(good.map(r => r.isrc).filter(Boolean))].slice(0, 8), T = ids.length ? await rb('track?ids=' + ids) : [];
+  if (!T.length) { // not under that code: look through the artist's own songs
+    const A = (await rb('artist/search?searchText=' + encodeURIComponent(a))).filter(x => norm(x.name) === norm(a)).slice(0, 3); for (const x of A) { for (let p = 0; p < 5 && !T.length; p++) { const L = await rb(`artist/${x.id}/track?page=${p}&size=50`), hit = L.filter(r => like(r.trackTitle, t)); T = hit.filter(r => !ODD.test(r.trackTitle)); if (!T.length) T = hit; if (L.length < 50) break; } if (T.length) break; } ids = T.map(r => r.id).slice(0, 8); }
+  const V = {}; for (const r of T) for (const x of r.artists || []) if (same([{ name: x.name }], a)) { const i = spId(x.href); if (i) V[i] = (V[i] || 0) + (norm(x.name) === norm(a) ? 10 : 1); } o.sp = Object.keys(V).sort((x, y) => V[y] - V[x])[0] || null;
+  if (T.length) o.bpm = (await rb('audio-features?ids=' + ids)).map(x => x.tempo).filter(b => b > 30 && b < 260); return o;
+}
+const spFace = async id => { const r = await fetch('https://open.spotify.com/oembed?url=' + encodeURIComponent('https://open.spotify.com/artist/' + id)); if (r.status === 404 || r.status === 400) return null; if (!r.ok) throw new Error('cover site busy'); const u = (await r.json()).thumbnail_url || ''; return /^https:\/\/[\w.-]+\.(spotifycdn\.com|scdn\.co)\//.test(u) ? u : null; }, big = u => u.replace(/ab67616100005174|ab6761610000f178/, 'ab6761610000e5eb');
+async function findFace(name, aid, L = []) {
+  const key = 'ar:' + norm(name), P = picked(name); if (P?.u) return void await keep(key, P.u, { pu: P.u, by: P.by, link: P.link });
+  const M0 = M.get(key); let sp = null, dzf = '', miss = 0; const soft1 = async f => { try { return await f(); } catch { miss++; return null; } };
+  for (const s of L.slice(0, 3)) { const l = await soft1(() => link(s)); if (l) { sp ||= l.sp; dzf ||= l.face; } if (sp) break; } // the artist who recorded your song, not just someone with the same name
+  if (!sp && aid) sp = await soft1(async () => ((await MB('artist/' + aid, 'inc=url-rels')).relations || []).map(r => /open\.spotify\.com/.test(r.url?.resource || '') && spId(r.url.resource)).find(Boolean) || null);
+  if (!sp) sp = await soft1(async () => { const A = (await rb('artist/search?searchText=' + encodeURIComponent(name))).filter(x => norm(x.name) === norm(name)); return A.length === 1 ? spId(A[0].href) : null; });
+  if (sp) { const u = await soft1(() => spFace(sp)); if (u) { const x = { by: 'Spotify', link: 'https://open.spotify.com/artist/' + sp, v: 2 }; if (await keep(key, big(u), x) || big(u) !== u && await keep(key, u, x)) return; miss++; } }
+  if (dzf && await keep(key, dzf, { by: 'Deezer', link: 'https://www.deezer.com/search/' + encodeURIComponent(name), v: 2 })) return; if (miss) throw new Error('cover site busy'); if (M0?.u) return;
+  return wiki(name, aid);
+}
+const people = async q => { // photos to choose from
+  const out = [], [A, B] = await Promise.all([rb('artist/search?searchText=' + encodeURIComponent(q)).catch(() => null), dz('/artist', q, 9).catch(() => null)]); if (!A && !B) throw new Error('offline'); const near = x => (norm(x) === norm(q) ? 0 : 1), S = (A || []).sort((x, y) => near(x.name) - near(y.name)).slice(0, 6);
+  for (const [x, u] of await Promise.all(S.map(async x => [x, await spFace(spId(x.href)).catch(() => null)]))) if (u) out.push({ n: x.name, u: big(u), by: 'Spotify', link: x.href }); for (const x of B || []) if (/\/artist\/[0-9a-f]{12,}\//.test(x.picture_big || '')) out.push({ n: x.name, u: x.picture_big, by: 'Deezer', link: x.link }); return out.sort((x, y) => near(x.n) - near(y.n)).slice(0, 12); };
+async function setFace(a, p) { // {u, by, link}, {d, c} or null to go back to automatic
+  const k = norm(a), f = { ...faces() }; if (p?.u && !await keep('ar:' + k, p.u, { pu: p.u, by: p.by, link: p.link })) return false; if (p) f[k] = p.d ? { d: p.d, c: p.c } : { u: p.u, by: p.by, link: p.link }; else { delete f[k]; M.delete('ar:' + k); saw(k, 0); } Store.save({ id: 'gear-faces', kind: 'gear', f }); if (!p) sweep(); return true; }
+async function shot(file) { const u = URL.createObjectURL(file), i = new Image(); i.src = u; await i.decode(); const n = Math.min(i.width, i.height), c = document.createElement('canvas'); c.width = c.height = 480; c.getContext('2d').drawImage(i, (i.width - n) / 2, (i.height - n) / 2, n, n, 0, 0, 480, 480); URL.revokeObjectURL(u); const d = c.toDataURL('image/jpeg', .82); return { d, c: await color(d) }; }
+const checked = () => ls.get('faces2', {}), saw = (k, t) => ls.set('faces2', { ...checked(), [k]: t }); // photos are looked at again twice a year, since artists change them
+async function wiki(name, aid) {
   const key = 'ar:' + norm(name), no = () => { const r = { none: Date.now() }; M.set(key, r); return Store.putImg(key, r); };
   if (!aid) { const j = await MB('artist', `query=${encodeURIComponent(`artist:"${lu(name)}"`)}&limit=5`); aid = (j.artists || []).find(x => norm(x.name) === norm(name) && x.score > 85)?.id; } if (!aid) return no();
   const R = (await MB('artist/' + aid, 'inc=url-rels')).relations || []; let f = R.find(r => r.type === 'image' && /commons\.wikimedia\.org\/wiki\/File:/.test(r.url?.resource))?.url.resource.split('/wiki/File:')[1];
@@ -89,8 +126,8 @@ async function sweep() { // fill in whatever is missing, newest songs first
       if (now.art && !stale(now.art.none)) continue;
       const art = await soft(() => find(now)), f = Store.get(s.id); if (art && f && (!f.art || f.art.none) && f.title === now.title && f.artist === now.artist) { const n = { ...f, art }; if (cur?.id === n.id) cur = n; Store.save(n); changed(); }
     }
-    const A = new Map(); for (const s of Store.songs()) if (real(s.artist) && (!s.id.startsWith('st-') || /Beethoven/.test(s.artist))) A.set(norm(s.artist), [s.artist, s.art?.aid || A.get(norm(s.artist))?.[1]]);
-    for (const [k, [n, id]] of A) { if (!on()) break; const m = M.get('ar:' + k); if (m && (m.u || !stale(m.none))) continue; await soft(() => findFace(n, id)); changed(); }
+    const A = new Map(); for (const s of Store.songs()) if (real(s.artist) && (!s.id.startsWith('st-') || /Beethoven/.test(s.artist))) { const k = norm(s.artist), o = A.get(k) || [s.artist, null, []]; o[1] ||= s.art?.aid; if (!s.id.startsWith('st-')) o[2].push(s); A.set(k, o); }
+    for (const [k, [n, id, L]] of A) { if (!on()) break; const m = M.get('ar:' + k), p = picked(n), c = checked()[k]; if (p?.d || (p?.u ? m?.pu === p.u : c && Date.now() - c < 180 * DAY && m && (m.u || !stale(m.none)))) continue; if (await soft(async () => { await findFace(n, id, L); return 1; })) saw(k, Date.now()); changed(); }
     if (late) setTimeout(sweep, sweep.d = Math.min(36e5, (sweep.d || 3e4) * 2)); else sweep.d = 0;
   } catch (e) { console.warn('Artwork lookup paused', e.message); again = false; setTimeout(sweep, 6e4); }
   busy = false; if (again) sweep();
@@ -99,5 +136,5 @@ const search = async q => { const j = await MB('release-group', `query=${encodeU
 async function pick(s, g) { const k = 'rg:' + g.id; if (!M.get(k)?.u && !await keep(k, capt(g.id))) return false; Store.save({ ...Store.get(s.id), art: { k, alb: g.t, y: g.y } }); return true; }
 async function photo(s, file) { const u = URL.createObjectURL(file), i = new Image(); i.src = u; await i.decode(); const n = Math.min(i.width, i.height), c = document.createElement('canvas'); c.width = c.height = 400; c.getContext('2d').drawImage(i, (i.width - n) / 2, (i.height - n) / 2, n, n, 0, 0, 400, 400); URL.revokeObjectURL(u); const d = c.toDataURL('image/jpeg', .82); Store.save({ ...Store.get(s.id), art: { d, c: await color(d) } }); }
 addEventListener('online', () => sweep());
-return { cover, own, print, symbol, HUE, POS, hex, face, boot, sweep, search, pick, photo, recs, norm, real, drawn, tidyT };
+return { sealed, link, picked, people, setFace, shot, cover, own, print, symbol, HUE, POS, hex, face, boot, sweep, search, pick, photo, recs, norm, real, drawn, tidyT };
 })();

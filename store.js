@@ -67,7 +67,7 @@ const keepFile = (id, b64) => tx('files', s => s.put({ b64, synced: true }, id))
 
 // Which side of the app a song belongs to. Older songs have no 'sec', so work it out.
 const secOf = s => s.sec || STARTERS.find(x => x.id === s.id)?.sec || (s.kind === 'chords' ? 'g' : s.kind === 'pdf' || s.kind === 'img' ? 'p' : 'g');
-const typeOf = s => s.kind === 'pdf' ? 'PDF' : s.kind === 'img' ? 'Photo' : s.kind === 'score' ? (secOf(s) === 'p' ? 'Sheet' : 'Score') : s.type || M.kindOf(s.body);
+const typeOf = s => s.kind === 'pdf' ? 'PDF' : s.kind === 'img' ? 'Photo' : s.tab ? 'Tab' : s.kind === 'score' ? (secOf(s) === 'p' ? 'Sheet' : 'Score') : s.type || M.kindOf(s.body);
 // When a song was added. Older songs carry the time in their id.
 const addedOf = s => s.added || (/^s[0-9a-z]{13}$/.test(s.id) && parseInt(s.id.slice(1, -5), 36)) || 0;
 // A folder is one record: a name and an ordered list of song ids, from either instrument. A song can be in several.

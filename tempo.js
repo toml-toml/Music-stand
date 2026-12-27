@@ -1,8 +1,7 @@
-// Tempo lookup. First the open AcousticBrainz database, then a listen to the song's short public preview, worked out on this device. Leaves it blank if unsure.
+// Tempo lookup. First Spotify's own figure for the recording, then the open AcousticBrainz database, then a listen to the song's short public preview, worked out on this device. Leaves it blank if unsure.
 const Tempo = (() => {
   const wait = t => new Promise(r => setTimeout(r, t)), DAY = 864e5, N = Art.norm, clean = s => String(s || '').replace(/["\\]/g, ' ').trim();
-  // Some sites only answer through an old script-tag trick. That runs in a sealed frame with no access to this app or its saved data.
-  const sealed = url => new Promise((ok, no) => { const f = document.createElement('iframe'), key = 'k' + Math.random().toString(36).slice(2); f.sandbox = 'allow-scripts'; f.hidden = true; const end = v => { removeEventListener('message', on); clearTimeout(t); f.remove(); v ? ok(v) : no(new Error('no answer')); }, on = e => { if (e.source === f.contentWindow && e.data?.key === key) { try { end(JSON.parse(e.data.j)); } catch { end(null); } } }, t = setTimeout(() => end(null), 12000); addEventListener('message', on); f.srcdoc = `<script>function cb(d){parent.postMessage({key:'${key}',j:JSON.stringify(d)},'*')}<\/script><script src="${esc(url + '&callback=cb')}"><\/script>`; document.body.append(f); });
+  const sealed = Art.sealed;
   const json = async (url, seal) => { try { const r = await fetch(url); if (r.ok) return await r.json(); throw new Error(r.status); } catch (e) { if (!seal) throw e; return sealed(url); } };
 
   // ---- Working out a tempo from sound
@@ -16,9 +15,9 @@ const Tempo = (() => {
     const bar = b => { const l = fps * 60 / b; return peak(2 * l) + peak(4 * l) + peak(8 * l); }; if (best[1] * 1.5 <= 170 && bar(best[1] * 1.5) >= bar(best[1]) * .97 && peak(fps * 40 / best[1]) >= peak(fps * 60 / best[1]) * .75) best[1] *= 1.5; // three quick notes can pass for one slow beat
     let fine = best[1], fs = -1; for (let b = best[1] * .975; b <= best[1] * 1.025; b += .04) { let s = 0, n = 0; for (let k = 4; k <= 24; k += 4) { const l = fps * 60 / b * k; if (l < L) { s += at(l) * k; n += k; } } if (n && s / n > fs) { fs = s / n; fine = b; } } return { bpm: fine, sure: best[0] };
   }
-  async function preview(s) {
-    const t = Art.tidyT(s.title), j = await json(`https://itunes.apple.com/search?term=${encodeURIComponent(clean(s.artist) + ' ' + clean(t))}&media=music&entity=song&limit=15`, true), odd = /\b(live|remix|acoustic|karaoke|instrumental|cover|sped|slowed|demo|version|mix|edit)\b/i, L = (j.results || []).filter(r => { const a = N(r.artistName), b = N(s.artist), x = N(Art.tidyT(r.trackName)); return r.previewUrl && (a === b || b.length > 3 && a.includes(b)) && (x === N(t) || x.startsWith(N(t)) && N(t).length > 4); }).sort((a, b) => odd.test(a.trackName + a.collectionName) - odd.test(b.trackName + b.collectionName)); if (!L.length) return null;
-    const r = await fetch(L[0].previewUrl); if (!r.ok) return null; const buf = await r.arrayBuffer(); let c; try { c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 22050, 22050); } catch { c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 44100, 44100); }
+  async function preview(s, K) { // Apple's 30 seconds of it, else Deezer's
+    const t = Art.tidyT(s.title), j = await json(`https://itunes.apple.com/search?term=${encodeURIComponent(clean(s.artist) + ' ' + clean(t))}&media=music&entity=song&limit=25`, true).catch(e => { if (K?.prev) return {}; throw e; }), odd = /\b(live|remix|acoustic|karaoke|instrumental|cover|sped|slowed|demo|version|mix|edit)\b/i, L = (j.results || []).filter(r => { const a = N(r.artistName), b = N(s.artist), x = N(Art.tidyT(r.trackName)); return r.previewUrl && (a === b || b.length > 3 && a.includes(b)) && (x === N(t) || x.startsWith(N(t)) && N(t).length > 4); }).sort((a, b) => odd.test(a.trackName + a.collectionName) - odd.test(b.trackName + b.collectionName)); const u = L[0]?.previewUrl || K?.prev; if (!u) return null;
+    const r = await fetch(u); if (!r.ok) return null; const buf = await r.arrayBuffer(); let c; try { c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 22050, 22050); } catch { c = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 44100, 44100); }
     const a = await new Promise((ok, no) => c.decodeAudioData(buf, ok, no)), x = new Float32Array(a.length); for (let k = 0; k < a.numberOfChannels; k++) { const d = a.getChannelData(k); for (let i = 0; i < x.length; i++) x[i] += d[i] / a.numberOfChannels; } await wait(0); const g = listen(x, a.sampleRate); return g && g.sure > .13 ? g.bpm : null;
   }
   const fold = b => { while (b < 70) b *= 2; while (b >= 140) b /= 2; return b; };
@@ -26,9 +25,16 @@ const Tempo = (() => {
     const ids = await Art.recs(s); if (!ids.length) return null; const j = await json(`https://acousticbrainz.org/api/v1/low-level?recording_ids=${ids.slice(0, 20).join(';')}&features=rhythm.bpm`), V = []; for (const k in j) if (k !== 'mbid_mapping') for (const i in j[k]) { const b = j[k][i]?.rhythm?.bpm; if (b > 30 && b < 260) V.push(b); } if (!V.length) return null;
     const near = V.map(v => V.filter(w => Math.abs(fold(w) / fold(v) - 1) < .025)), top = near.sort((a, b) => b.length - a.length)[0]; if (top.length < Math.max(1, V.length * .4)) return null; top.sort((a, b) => a - b); return { bpm: top[top.length >> 1], n: top.length };
   }
-  async function find(s) { const a = await known(s).catch(() => null); if (a?.n > 1) return a.bpm; let p = null, miss = false; try { p = await preview(s); } catch (e) { miss = true; } if (p && a) return Math.abs(fold(p) / fold(a.bpm) - 1) < .04 ? a.bpm : p; if (p || a) return p || a.bpm; if (miss) throw new Error('tempo busy'); return null; }
+  const agree = (a, b) => { const r = fold(a) / fold(b); return Math.abs(r - 1) < .035 || Math.abs(r - 2) < .07 || Math.abs(r - .5) < .018; };
+  async function find(s) {
+    let miss = false; const tr = async f => { try { return await f(); } catch { miss = true; return null; } }, K = await tr(() => Art.link(s)), V = K?.bpm || []; let r = null;
+    if (V.length) { const near = V.map(v => V.filter(w => agree(v, w))).sort((a, b) => b.length - a.length)[0].sort((a, b) => a - b); r = { bpm: near[(near.length - 1) >> 1], n: near.length }; if (V.length === near.length) return r.bpm; }
+    const a = await tr(() => known(s)); if (r && a) { if (agree(r.bpm, a.bpm)) return r.bpm; } else if (a?.n > 1) return a.bpm;
+    const p = await tr(() => preview(s, K)); if (r) return p && a && agree(p, a.bpm) ? a.bpm : r.bpm; if (p && a) return agree(p, a.bpm) ? a.bpm : p; if (p || a) return p || a.bpm; if (miss) throw new Error('tempo busy'); return null;
+  }
 
-  let busy = false, again = false; const need = s => s && !(+s.tempo > 0) && !s.id.startsWith('st-') && s.kind !== 'score' && Art.real(s.artist) && s.title && (!s.bt || Date.now() - s.bt > 30 * DAY), on = () => !hosted && navigator.onLine !== false && ls.get('tempo', true);
+  const since = ls.get('tlib') || (ls.set('tlib', Date.now()), Date.now()); // songs that came up empty before this bigger library was added get another try
+  let busy = false, again = false; const need = s => s && !(+s.tempo > 0) && !s.id.startsWith('st-') && s.kind !== 'score' && Art.real(s.artist) && s.title && (!s.bt || s.bt < since || Date.now() - s.bt > 30 * DAY), on = () => !hosted && navigator.onLine !== false && ls.get('tempo', true);
   async function sweep() {
     if (busy) { again = true; return; } if (!on()) return; busy = true; again = false; let late = false;
     for (const q of Store.songs().filter(need).sort((a, b) => Store.addedOf(b) - Store.addedOf(a))) { if (!on()) break; const s = Store.get(q.id); if (!need(s)) continue; let b = null; try { b = await find(s); } catch { late = true; continue; }
