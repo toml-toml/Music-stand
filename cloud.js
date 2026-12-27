@@ -20,7 +20,7 @@ const Cloud = (() => {
     if (head === S.head) return 0;
     const base = (await api('/git/commits/' + head)).tree.sha, T = (await api(`/git/trees/${base}?recursive=1`)).tree, files = {}, L = []; let n = 0;
     for (const t of T) { const m = /^(songs|files)\/([\w-]+)(\.json)?$/.exec(t.path); if (!m || t.type !== 'blob') continue; if (m[1] === 'files') files[m[2]] = t.sha; else if (S.seen[m[2]] !== t.sha) L.push([m[2], t.sha]); }
-    await pool(L, 6, async ([id, v]) => { let r; try { r = JSON.parse(await (await api('/git/blobs/' + v, { raw: true })).text()); } catch (e) { if (e instanceof Err) throw e; return; } if (!r || r.id !== id) return; const l = Store.own.get(id); if (!l || (r.updated || 0) > (l.updated || 0)) { Store.merge(r); if (cur?.id === id && !r.deleted) cur = r; S.done[id] = r.updated; n++; } else if (r.updated === l.updated) S.done[id] = r.updated; S.seen[id] = v; if (L.length > 8) say(`Getting ${L.length} songs`); });
+    await pool(L, 6, async ([id, v]) => { let r; try { r = JSON.parse(await (await api('/git/blobs/' + v, { raw: true })).text()); } catch (e) { if (e instanceof Err) throw e; return; } if (!r || r.id !== id) return; const l = Store.own.get(id); if (Store.newer(r, l)) { Store.merge(r); if (cur?.id === id && !r.deleted) cur = r; S.done[id] = r.updated; n++; } else if (r.updated === l.updated) S.done[id] = r.updated; S.seen[id] = v; if (L.length > 8) say(`Getting ${L.length} songs`); });
     S.head = head; S.base = base; S.files = files; keepS(); if (n) dispatchEvent(new Event('library')); return n;
   }
   async function push() { // send what this device changed, as one commit per batch
@@ -41,7 +41,7 @@ const Cloud = (() => {
   }
   async function fetchFile(id) { const b = await b64of(await (await api('/git/blobs/' + S.files[id], { raw: true })).blob()); await Store.keepFile(id, b); return b; }
   async function files() { // PDFs, photos and scores come down too, so they open with no connection
-    const have = new Set(await Store.fileIds()), L = Store.songs().filter(s => s.parts && !have.has(s.id) && S.files[s.id]); let n = L.length; await pool(L, 2, async s => { say(`Getting ${n} ${n === 1 ? 'file' : 'files'}`); await fetchFile(s.id); n--; });
+    const have = new Set(await Store.fileIds()), L = [...Store.own.values()].filter(s => !s.deleted && s.parts && !have.has(s.id) && S.files[s.id]); let n = L.length; await pool(L, 2, async s => { say(`Getting ${n} ${n === 1 ? 'file' : 'files'}`); await fetchFile(s.id); n--; });
   }
   async function round() {
     for (let i = 0; ; i++) try { await pull(); await push(); break; } catch (e) { if ((e.code !== 422 && e.code !== 409) || i > 4) throw e; S.head = ''; await new Promise(r => setTimeout(r, 300 + Math.random() * 900 * (i + 1))); }

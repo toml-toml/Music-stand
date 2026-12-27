@@ -7,12 +7,24 @@ const tx = (st, fn, mode = 'readwrite') => idb ? new Promise((ok, no) => { const
 const mem = {};
 const putFile = (id, v) => { mem[id] = v; return tx('files', s => s.put(v, id)).catch(() => {}); };
 const getLocal = id => mem[id] ? Promise.resolve(mem[id]) : tx('files', s => s.get(id), 'readonly').catch(() => null);
-const songs = () => [...STARTERS.filter(s => !own.has(s.id)), ...[...own.values()].filter(s => !s.deleted && s.kind !== 'folder' && s.kind !== 'ink' && s.kind !== 'gear')];
-const get = id => { const s = own.get(id); return s ? (s.deleted ? null : s) : STARTERS.find(x => x.id === id); };
+// Built-in songs: the starters and Tom's list. They belong to Tom, whose own records carry no user; a friend's carry `u`.
+const BUILT = new Map([...STARTERS, ...TOMS].map(s => [s.id, s])), FILL = 'fugtodo', blank = s => s.kind === 'chords' && !(s.body || '').trim(), HOURS = 3 * 36e5;
+let booted = false, U = ''; try { const w = JSON.parse(localStorage.getItem('ms-user') || 'null'); if (w && Date.now() - w.at < HOURS) U = w.id; } catch {}
+let seen = Date.now(); const setUser = id => { U = id; seen = Date.now(); try { id ? localStorage.setItem('ms-user', JSON.stringify({ id, at: seen })) : localStorage.removeItem('ms-user'); } catch {} };
+const friends = () => own.get('gear-users')?.list || [], setFriends = list => save({ id: 'gear-users', kind: 'gear', list });
+const song = s => !s.deleted && s.kind !== 'folder' && s.kind !== 'ink' && s.kind !== 'gear', mine = s => (s.u || '') === U;
+const songs = () => { const o = []; if (!U) for (const s of BUILT.values()) if (!own.has(s.id) && (booted || !s.src)) o.push(s); for (const s of own.values()) if (song(s) && mine(s)) o.push(s); return o; };
+// Every song that passes a test, one at a time for slow lookups: ones with music in them first, then the newest. A song added halfway through is picked up next.
+function* turns(ok) { const did = new Set(); for (;;) { let b = null; for (const s of songs()) if (!did.has(s.id) && ok(s) && (!b || (blank(s) - blank(b) || addedOf(b) - addedOf(s)) < 0)) b = s; if (!b) return; did.add(b.id); yield b; } }
+const songsOf = u => [...own.values()].filter(s => song(s) && (s.u || '') === u);
+function dropFriend(u) { const was = friends(), L = [...own.values()].filter(s => s.u === u && !s.deleted); L.forEach(s => save({ ...s, deleted: true })); setFriends(was.filter(x => x.id !== u)); return () => { L.forEach(s => { getLocal(s.id).then(f => f && putFile(s.id, { ...f, synced: false })); save({ ...s }, true); }); setFriends(was); }; }
+const get = id => { const s = own.get(id); return s ? (s.deleted ? null : s) : BUILT.get(id); };
 let state = ''; const status = t => { state = t; };
 const queue = new Map(); let pushing = false, timer;
 function save(s, now) {
-  s.updated = Date.now(); own.set(s.id, s);
+  if (U && !own.has(s.id) && !BUILT.has(s.id) && s.kind !== 'gear' && s.kind !== 'ink') s.u = U;
+  const was = own.get(s.id), b = BUILT.get(s.id); // artwork or a tempo found for a built-in song nobody has touched is not an edit, so it must never beat a real one from another device
+  s.updated = b?.src && blank(s) && !s.deleted && !(was?.updated > 1e6) && ['title', 'artist', 'fav', 'capo', 'part', 'of'].every(k => s[k] === b[k]) ? (was?.updated || 0) + 1 : Date.now(); own.set(s.id, s);
   tx('songs', o => o.put(s, s.id)).catch(() => status(db ? '' : 'Not saving in this browser'));
   dispatchEvent(new Event('saved'));
   if (db && remoteReady) { queue.set(s.id, 1); clearTimeout(timer); timer = setTimeout(flush, now ? 0 : 1200); }
@@ -52,13 +64,16 @@ async function connect() {
     const seen = new Set(); let ch = false;
     for (const d of sn.docs) {
       const r = d.data(); seen.add(d.id); const l = own.get(d.id);
-      if (!l || (r.updated || 0) > (l.updated || 0)) { const c = JSON.parse(JSON.stringify(r)); c.id = d.id; own.set(d.id, c); tx('songs', o => o.put(c, c.id)).catch(() => {}); ch = true; }
-      else if (!sn.metadata.fromCache && l.updated > (r.updated || 0) && !pushing) queue.set(d.id, 1);
+      if (newer(r, l)) { const c = JSON.parse(JSON.stringify(r)); c.id = d.id; own.set(d.id, c); tx('songs', o => o.put(c, c.id)).catch(() => {}); ch = true; }
+      else if (!sn.metadata.fromCache && l.updated !== r.updated && !pushing) queue.set(d.id, 1);
     }
     if (!sn.metadata.fromCache) { if (!remoteReady) for (const id of own.keys()) if (!seen.has(id)) queue.set(id, 1); remoteReady = true; status('Saved to your account'); clearTimeout(timer); timer = setTimeout(flush, 1200); }
     if (ch) window.dispatchEvent(new Event('library'));
   }, () => { db = null; status('Saved on this device'); });
 }
+
+// Which copy of a song wins between devices: the newest, except that an unfilled copy never replaces a filled one.
+const newer = (r, l) => !l || (BUILT.get(r.id)?.src && !r.deleted && !l.deleted && blank(r) !== blank(l) ? blank(l) : (r.updated || 0) > (l.updated || 0));
 
 // For sync: take in another device's copy as is, and list or keep files without holding them all in memory.
 const merge = s => { own.set(s.id, s); window.partsStale?.(); tx('songs', o => o.put(s, s.id)).catch(() => {}); };
@@ -73,10 +88,11 @@ const addedOf = s => s.added || (/^s[0-9a-z]{13}$/.test(s.id) && parseInt(s.id.s
 // A folder is one record: a name and an ordered list of song ids, from either instrument. A song can be in several.
 // Folders made before this had no list; until one is changed, it is read from the 'folder' name (or old setlist tag) on each song.
 const folderOf = s => s.folder ?? (s.tags || []).find(t => t !== 'Starters') ?? '';
-const recs = f => [...own.values()].filter(s => s.kind === 'folder' && !s.deleted && (f == null || s.title === f)).sort((a, b) => !!b.ids - !!a.ids || b.updated - a.updated);
+const toFill = () => ({ id: FILL, kind: 'folder', title: 'To Fill In', updated: 0, ids: TOMS.filter(s => { const x = get(s.id); return x && blank(x); }).map(s => s.id) }); // built in too, until it is first changed
+const recs = f => [...own.values(), ...(!U && booted && !own.has(FILL) ? [toFill()].filter(r => r.ids.length) : [])].filter(s => s.kind === 'folder' && !s.deleted && mine(s) && (f == null || s.title === f)).sort((a, b) => !!b.ids - !!a.ids || b.updated - a.updated);
 const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const folders = () => [...new Set([...recs().map(r => r.title), ...songs().map(folderOf)])].filter(Boolean).sort(byName);
-const idsOf = f => recs(f)[0]?.ids || songs().filter(s => folderOf(s) === f).sort((a, b) => byName(a.title || '', b.title || '')).map(s => s.id);
+const idsOf = f => { const r = recs(f)[0]; return r?.id === FILL ? r.ids.filter(i => { const x = get(i); return x && blank(x); }) : r?.ids || oldIds(f); }, oldIds = f => songs().filter(s => folderOf(s) === f).sort((a, b) => byName(a.title || '', b.title || '')).map(s => s.id);
 const inFolder = f => [...new Set(idsOf(f))].map(get).filter(Boolean);
 function setIds(f, ids) { const R = recs(f); save({ ...(R[0] || { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), kind: 'folder', title: f }), ids: [...new Set(ids)] }); R.slice(1).forEach(r => save({ ...r, deleted: true })); }
 const addTo = (f, ids) => setIds(f, [...idsOf(f), ...ids]), takeOut = (f, ids) => setIds(f, idsOf(f).filter(i => !ids.includes(i)));
@@ -85,8 +101,10 @@ const addFolder = f => { if (!folders().includes(f)) setIds(f, []); };
 const drop = f => { recs(f).forEach(r => save({ ...r, deleted: true })); songs().filter(s => folderOf(s) === f).forEach(s => save({ ...s, folder: '' })); };
 function renameFolder(a, b) { const ids = idsOf(a); drop(a); setIds(b, [...idsOf(b), ...ids]); }
 function deleteFolder(f) { const ids = idsOf(f); drop(f); return () => setIds(f, ids); }
+// Songs brought in from a file before parts existed: tie them together once
+function group() { try { if (localStorage.getItem('ms-grouped')) return; localStorage.setItem('ms-grouped', '1'); } catch { return; } for (const s of TOMS) { const o = own.get(s.id); if (s.part && o && !o.deleted && !o.part && !o.of) save({ ...o, part: s.part, ...(s.of ? { of: s.of } : {}) }); } }
 const putImg = (k, v) => tx('files', s => s.put(v, 'img:' + k)).catch(() => {});
 const imgs = () => idb ? new Promise(ok => { const o = [], q = idb.transaction('files').objectStore('files').openCursor(IDBKeyRange.bound('img:', 'img:\uffff')); q.onsuccess = () => { const c = q.result; if (!c) return ok(o); o.push([c.key.slice(4), c.value]); c.continue(); }; q.onerror = () => ok(o); }) : Promise.resolve([]);
-Object.assign(window, { Store: { merge, fileIds, keepFile, putImg, imgs, addedOf, folders, inFolder, addTo, takeOut, order, addFolder, renameFolder, deleteFolder, own, get state() { return state; }, songs, get, save, fileFor, putFile, getLocal, secOf, typeOf, PART,
-  async boot() { idb = await open; if (idb) try { (await tx('songs', o => o.getAll(), 'readonly')).forEach(s => own.has(s.id) || own.set(s.id, s)); } catch {} window.partsStale?.(); connect(); } } });
+Object.assign(window, { Store: { turns, merge, newer, friends, setFriends, songsOf, dropFriend, get user() { return U; }, set user(id) { setUser(id); }, lapsed: () => !!U && Date.now() - seen > HOURS, fileIds, keepFile, putImg, imgs, addedOf, folders, inFolder, addTo, takeOut, order, addFolder, renameFolder, deleteFolder, own, get state() { return state; }, songs, get, save, fileFor, putFile, getLocal, secOf, typeOf, PART,
+  async boot() { idb = await open; if (idb) try { (await tx('songs', o => o.getAll(), 'readonly')).forEach(s => own.has(s.id) || own.set(s.id, s)); } catch {} booted = true; if (U && !friends().some(u => u.id === U)) setUser(''); group(); window.partsStale?.(); connect(); } } });
 }
