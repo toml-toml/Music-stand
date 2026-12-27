@@ -1,3 +1,5 @@
+Song tempos: AcousticBrainz (CC0). When it has none, the app measures the tempo from the song's short iTunes Search preview on the device; the preview is not kept.
+
 Virtuosity Drums (kit.js): Versilian Studios and Virtuosity Musical Instruments, performed by Austin McMahon. CC0 1.0, public domain.
 https://github.com/sfzinstruments/virtuosity_drums
 
