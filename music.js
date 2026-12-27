@@ -308,5 +308,77 @@ function sheet(text) {
   return { meta, blocks: out, seq };
 }
 
-root.Music = { mod, pc, name, parse, shift, simplify, key, useFlats, shapes, voicing, smooth, identify, sheet, intervals, TUNING };
+// ---- Theory: interval names, correct spelling, chord families ----
+const LAB = {0:'1',1:'♭2',2:'2',3:'♭3',4:'3',5:'4',6:'♭5',7:'5',8:'♯5',9:'6',10:'♭7',11:'7',13:'♭9',14:'9',15:'♯9',17:'11',18:'♯11',20:'♭13',21:'13'};
+const NAT = ['C','D','E','F','G','A','B'];
+function tones(sym) { // [{iv, lab, note, role}]
+  const c = parse(sym); if (!c) return [];
+  const r = sym.match(/^[A-G][#b]?/)[0], dim7 = c.iv.includes(6) && c.iv.includes(9) && c.iv.includes(3) && c.iv.length === 4;
+  return c.iv.map(iv => {
+    const lab = dim7 && iv === 9 ? '♭♭7' : LAB[iv], deg = +lab.replace(/\D/g, '');
+    const L = NAT[(NAT.indexOf(r[0]) + deg - 1) % 7]; let d = mod(c.root + iv - LET[L]); if (d > 6) d -= 12;
+    return { iv, lab, pc: mod(c.root + iv), note: L + (d > 0 ? '♯'.repeat(d) : '♭'.repeat(-d)), role: deg === 1 ? 'r1' : [3, 2, 4].includes(deg) ? 'r3' : deg === 5 ? 'r5' : [7, 6].includes(deg) ? 'r7' : 'r9' };
+  });
+}
+const FAMILIES = [
+  ['Triads', 'Three notes. Everything else is built on these.', [['', 'Major', 'Bright, settled', 'Root, 3rd and 5th of the major scale.'], ['m', 'Minor', 'Sad, serious', 'A major chord with the 3rd lowered one fret.'], ['dim', 'Diminished', 'Tense, wants to move', 'A minor chord with the 5th lowered too.'], ['aug', 'Augmented', 'Dreamy, unsettled', 'A major chord with the 5th raised.'], ['5', 'Power chord', 'Neutral, heavy', 'Root and 5th only, no 3rd.']]],
+  ['Sevenths', 'A triad plus one more note stacked on top.', [['7', 'Dominant 7', 'Bluesy, pulls home', 'Major chord plus the flat 7. Resolves up a 4th.'], ['maj7', 'Major 7', 'Warm, jazzy', 'Major chord plus the natural 7, one fret below the root.'], ['m7', 'Minor 7', 'Smooth, mellow', 'Minor chord plus the flat 7.'], ['m7b5', 'Half diminished', 'Dark, unresolved', 'Diminished chord plus the flat 7. The ii chord in minor keys.'], ['dim7', 'Diminished 7', 'Suspenseful', 'Diminished chord plus the double-flat 7. Every note is three frets apart.'], ['mmaj7', 'Minor major 7', 'Mysterious', 'Minor chord with the natural 7.']]],
+  ['Suspended and added', 'Swap the 3rd out, or add a color note without a 7th.', [['sus2', 'Sus 2', 'Open, airy', 'The 3rd is replaced by the 2nd.'], ['sus4', 'Sus 4', 'Waiting to land', 'The 3rd is replaced by the 4th. Resolves to major.'], ['7sus4', '7 sus 4', 'Floating', 'Dominant 7 with the 4th in place of the 3rd.'], ['add9', 'Add 9', 'Sparkly', 'Major chord plus the 9th, which is the 2nd an octave up.'], ['madd9', 'Minor add 9', 'Wistful', 'Minor chord plus the 9th.'], ['6', 'Six', 'Sweet, vintage', 'Major chord plus the 6th.'], ['m6', 'Minor 6', 'Smoky', 'Minor chord plus the 6th.'], ['69', 'Six nine', 'Lush ending', 'Major chord plus the 6th and 9th.']]],
+  ['Extended', 'Keep stacking 3rds past the 7th. Guitarists drop the 5th to reach them.', [['9', 'Nine', 'Funky', 'Dominant 7 plus the 9th.'], ['maj9', 'Major 9', 'Lush', 'Major 7 plus the 9th.'], ['m9', 'Minor 9', 'Silky', 'Minor 7 plus the 9th.'], ['11', 'Eleven', 'Suspended, wide', 'Dominant 9 plus the 11th.'], ['m11', 'Minor 11', 'Spacious', 'Minor 9 plus the 11th.'], ['13', 'Thirteen', 'Big, jazzy', 'Dominant 9 plus the 13th.']]],
+  ['Altered', 'Dominant 7 chords with a bent note, for extra pull.', [['7b9', '7 flat 9', 'Dramatic', 'Dominant 7 plus a lowered 9th.'], ['7#9', '7 sharp 9', 'Gritty, the Hendrix chord', 'Dominant 7 plus a raised 9th.'], ['7b5', '7 flat 5', 'Sour, sliding', 'Dominant 7 with a lowered 5th.'], ['7#5', '7 sharp 5', 'Stretched', 'Dominant 7 with a raised 5th.'], ['maj7#11', 'Major 7 sharp 11', 'Floating, bright', 'Major 7 plus the raised 11th.']]]
+];
+// Names for the 12 roots, as they are usually written
+const ROOTS = ['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'], MROOTS = ['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
+const rootName = (p, minor) => (minor ? MROOTS : ROOTS)[mod(p)];
+// The seven chords of a key: [numeral, symbol]
+function inKey(root, minor) {
+  const k = minor ? [[0,'m','i'],[2,'dim','ii°'],[3,'','III'],[5,'m','iv'],[7,'m','v'],[8,'','VI'],[10,'','VII']] : [[0,'','I'],[2,'m','ii'],[4,'m','iii'],[5,'','IV'],[7,'','V'],[9,'m','vi'],[11,'dim','vii°']];
+  const T = tones(rootName(root, minor) + (minor ? 'm' : '')), r = rootName(root, minor), deg = minor ? ['1','2','♭3','4','5','♭6','♭7'] : ['1','2','3','4','5','6','7'];
+  return k.map(([n, q, num], i) => { const L = NAT[(NAT.indexOf(r[0]) + i) % 7]; let d = mod(root + n - LET[L]); if (d > 6) d -= 12; const nm = L + (d > 0 ? '#' : d < 0 ? 'b' : ''); return { num, sym: (Math.abs(d) > 1 ? rootName(root + n, q === 'm') : nm) + q, n }; });
+}
+// Every playable shape, grouped the way a player thinks about them
+const every = {};
+function allShapes(sym) {
+  if (every[sym]) return every[sym];
+  const c = parse(sym); if (!c) return [];
+  const pcs = [...new Set(c.iv.map(i => mod(c.root + i)))], n = c.iv.length;
+  const need = c.iv.filter(v => !(n > 3 && v === 7) && !(n > 4 && v === 17 && n > 5) && !(n > 5 && v === 14)).map(i => mod(c.root + i));
+  const map = new Map();
+  for (let f = 1; f <= 12; f++) {
+    const opts = TUNING.map(t => { const o = [-1]; for (const fr of f <= 4 ? [0, f, f + 1, f + 2, f + 3] : [f, f + 1, f + 2, f + 3]) if (pcs.includes(mod(t + fr))) o.push(fr); return o; });
+    const cur = [], go = (s, st) => { // st: 0 before the first sounding string, 1 sounding, 2 after
+      if (s === 6) { add(cur.slice()); return; }
+      for (const o of opts[s]) { if (o >= 0 && st === 2) continue; cur.push(o); go(s + 1, o >= 0 ? 1 : st === 1 ? 2 : st); cur.pop(); }
+    }; go(0, 0);
+  }
+  function add(fr) {
+    const id = fr.join(); if (map.has(id)) return;
+    const on = fr.map((v, i) => [v, i]).filter(x => x[0] >= 0); if (on.length < 3 || (n > 3 && on.length < 4)) return;
+    const have = new Set(on.map(([v, i]) => mod(TUNING[i] + v))); if (!need.every(p => have.has(p))) return;
+    const press = on.filter(x => x[0] > 0).map(x => x[0]), lo = press.length ? Math.min(...press) : 0, hi = press.length ? Math.max(...press) : 0;
+    if (hi - lo > 3 || (lo < 3 && lo > 0 && hi - lo > 3)) return;
+    const barre = barreOf(fr), fingers = barre ? press.length - press.filter(x => x === lo).length + 1 : press.length;
+    if (fingers > 4 || (fr.includes(0) && hi > 4)) return;
+    map.set(id, { fr, barre, lo, hi, strings: on.length, bass: mod(TUNING[on[0][1]] + on[0][0]), first: on[0][1], hard: fingers + (hi - lo) + (barre ? 1 : 0) });
+  }
+  let all = [...map.values()];
+  // drop a shape that is just another one with strings left off
+  const big = all.filter(v => v.strings > (n > 3 ? 4 : 3)).sort((a, b) => b.strings - a.strings), keep = [];
+  for (const v of big) if (!keep.some(k => k.strings > v.strings && k.bass === v.bass && v.fr.every((x, i) => x < 0 || x === k.fr[i]))) keep.push(v);
+  const small = all.filter(v => v.strings === (n > 3 ? 4 : 3) && !v.fr.includes(0));
+  const info = v => { const f = v.fr.findIndex(x => x >= 0), p = v.fr.filter(x => x > 0), lo = p.length ? Math.min(...p) : 0; return { ...v, barre: v.barre || barreOf(v.fr), lo, first: f, bass: mod(TUNING[f] + v.fr[f]) }; };
+  const start = shapes(sym).map(info).filter(v => v.bass === c.root || c.bass != null).slice(0, 4), ids = new Set(start.map(v => v.fr.join()));
+  const by = (a, b) => (a.fr.includes(0) ? 0 : a.lo) - (b.fr.includes(0) ? 0 : b.lo) || a.hard - b.hard;
+  const cap = (l, m) => { const s = {}; return l.sort((a, b) => a.hard - b.hard).filter(v => (s[v.lo] = (s[v.lo] || 0) + 1) <= m).sort(by); };
+  const rootpos = cap(keep.filter(v => v.bass === c.root && !ids.has(v.fr.join())), 4);
+  const inv = pcs.filter(p => p !== c.root).map(p => [p, cap(keep.filter(v => v.bass === p), 2)]);
+  return every[sym] = { start, rootpos, inv, small: cap(small, 5), total: start.length + rootpos.length + inv.reduce((a, x) => a + x[1].length, 0) + cap(small, 5).length };
+}
+// Chord sheet or tab?
+function kindOf(text) {
+  const b = sheet(text || '').blocks; let t = 0, c = 0;
+  b.forEach(x => { if (x.type === 'tab') t += x.lines.length; else if (x.chords && x.chords.length) c++; });
+  return t > c * 2.5 ? 'Tab' : 'Chords';
+}
+root.Music = { tones, FAMILIES, inKey, allShapes, kindOf, rootName, ROOTS, MROOTS,  mod, pc, name, parse, shift, simplify, key, useFlats, shapes, voicing, smooth, identify, sheet, intervals, TUNING };
 })(typeof window === 'undefined' ? globalThis : window);

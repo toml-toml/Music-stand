@@ -1,23 +1,25 @@
-MUSIC STAND: running your own copy
+MUSIC STAND
 
-The iPad needs to load this folder once over HTTPS. After that it runs offline.
+First time
+1. Make a public GitHub repository and upload every file in this folder.
+2. Settings > Pages > Deploy from a branch > main > / (root).
+3. Open the address it gives you in Safari, then Share > Add to Home Screen.
+4. Open it from the new icon and leave it open for a minute while online. After that it works offline.
 
-GitHub Pages (easiest)
-1. Make a new repository and upload every file in this folder.
-2. Settings > Pages > Deploy from branch > main > / (root).
-3. Open the address it gives you in Safari on the iPad.
-4. Share > Add to Home Screen. Open it once from the Home Screen while online.
+Updating
+Upload the new files over the old ones, all together. Open the app online, wait a minute, then close it fully and reopen it.
+Your songs are stored on the iPad, not in these files, so updating does not touch them.
+If you edit a file yourself, raise the number at the top of sw.js too.
 
-Your own Ubuntu server
-1. Point a domain name at the server and open ports 80 and 443.
-2. Install Caddy, copy this folder to /srv/music, and use this Caddyfile:
-     your.domain.example {
-       root * /srv/music
-       file_server
-     }
-3. Then follow steps 3 and 4 above.
+Don't delete the Home Screen icon to force an update. That can delete your songs. Use + > Back Up Library first.
 
-Songs are stored in the browser on that iPad. Use Add > Back up library now and then.
-If you edit the app's files, change the version name at the top of sw.js so the iPad picks up the change.
+Sync: settings button on Stand > Sync Devices. Songs go to a private GitHub repository of yours, never to this public one. The key is stored only on the devices where you paste it, never in these files.
 
-Includes alphaTab (MPL-2.0), pdf.js (Apache-2.0), the Bravura font (SIL OFL 1.1) and the Sonivox sound bank (Apache-2.0). License texts are in LICENSES.txt.
+Artwork: when online, the app sends song titles and artist names to MusicBrainz, the Cover Art Archive, Wikidata and Wikimedia Commons to find covers and artist photos, and keeps what it finds on the iPad. Turn it off from the settings button on Home.
+
+Includes alphaTab (MPL-2.0), pdf.js (Apache-2.0), Bravura (SIL OFL 1.1), Sonivox sound bank (Apache-2.0), Salamander Grand Piano by Alexander Holm (CC BY 3.0) and acoustic guitar samples from tonejs-instruments (CC BY 3.0). Samples were trimmed and resampled. License texts are in LICENSES.txt.
+
+
+Gear (v0.1, untested on real hardware): amp editor for the Fender Mustang LT series over USB in Chrome or Edge, plus MIDI for a USB piano, a Novation Launchpad and an Aeros looper. On an iPad, MIDI needs the free MIDIWeb Browser app.
+Pads: drum kit, two-bar beat maker, recording and lessons, on a Launchpad, the screen or the computer keyboard. Any beat can replace the metronome click.
+Scan Paper Music (+ menu): finds the page, straightens it, removes shadows and saves a PDF. Everything stays on the device.
