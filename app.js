@@ -42,7 +42,9 @@ const unpop = () => { $('pop').hidden = true; $('pop').innerHTML = ''; $('pop').
 document.addEventListener('pointerdown', e => { const p = $('pop'); if (!p.hidden && !p.contains(e.target) && !(p._a && p._a.contains(e.target))) unpop(); }, true);
 const tog = (id, l, on, hint = '') => `<button class="li ${on ? 'on' : ''}" id="${id}" role="switch" aria-checked="${!!on}"><span class="grow">${l}${hint ? `<br><small class="mute" style="font-weight:500">${hint}</small>` : ''}</span><span class="sw"></span></button>`;
 const onTog = (id, fn) => { const b = $(id); if (b) b.onclick = () => { const on = b.classList.toggle('on'); b.setAttribute('aria-checked', on); fn(on); }; };
-let tt; function toast(t, act, fn) { const el = $('toast'); if (!t.trim()) return; ($('ask').open ? $('ask') : $('dlg').open ? $('dlg') : document.body).append(el); el.innerHTML = `<span class="grow">${esc(t)}</span>`; if (act) { const b = document.createElement('button'); b.className = 'ib'; b.textContent = act; b.onclick = () => { el.hidden = true; fn(); }; el.append(b); } el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 7000); }
+// Messages sit inside whichever dialog is open. When a dialog redraws itself, its message is put back rather than lost.
+const toastEl = $('toast'), rescue = new MutationObserver(() => { if (!toastEl.isConnected) ($('ask').open ? $('ask') : $('dlg').open ? $('dlg') : document.body).append(toastEl); }); for (const d of ['dlg', 'ask']) rescue.observe($(d), { childList: true });
+let tt; function toast(t, act, fn) { const el = toastEl; if (!t.trim()) return; ($('ask').open ? $('ask') : $('dlg').open ? $('dlg') : document.body).append(el); el.innerHTML = `<span class="grow">${esc(t)}</span>`; if (act) { const b = document.createElement('button'); b.className = 'ib'; b.textContent = act; b.onclick = () => { el.hidden = true; fn(); }; el.append(b); } el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 7000); }
 
 // ===== Keyboard =====
 const BLK = [1, 3, 6, 8, 10], isW = m => !BLK.includes(m % 12);
