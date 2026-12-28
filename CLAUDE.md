@@ -96,4 +96,6 @@ The one `#dlg` is shared, and its `close` event arrives late. A close handler mu
 
 ## Not tested on real hardware yet
 
-Sync with a real private repository, the USB piano on an iPad, the amp, the looper, and recording from a real guitar or microphone.
+The USB piano on an iPad, the looper, and recording from a microphone or camera.
+
+Working on real hardware: the Launchpad Pro on the iPad, sync, and the Mustang LT50 (control and USB recording). Windows had the amp's input switched off, under the name “Internal AUX Jack (Mustang LT 50)”: Sound settings, Recording, Show Disabled Devices, Enable. Its USB level is set on the amp itself, not by the master volume; Boost in `rec.js` makes up the rest.

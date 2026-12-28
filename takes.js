@@ -19,7 +19,7 @@ const Takes = (() => {
   // ---- Recording. The song stays on screen, with a small bar to stop it.
   const MIME = () => ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(m => window.MediaRecorder?.isTypeSupported(m)) || '';
   async function start(video) {
-    if (rec) return; halt(); const c = Snd.audio(), id = song, r = rec = { video, song: id }; try { if (video) { if (!window.MediaRecorder) throw new Error('none'); r.st = await Rec.stream(true); } else await Rec.open('take'); } catch (e) { rec = null; return toast(Rec.why(e)); }
+    if (rec) return; halt(); const c = Snd.audio(), id = song, r = rec = { video, song: id }; try { if (video) { if (!window.MediaRecorder) throw new Error('none'); r.st = await Rec.film(); } else await Rec.open('take'); } catch (e) { rec = null; return toast(Rec.why(e)); }
     const back = withOthers ? of(id).filter(t => t.on !== false) : []; try { await Promise.all(back.map(buf)); } catch (e) { toast(e.message); }
     if ($('dlg').open) $('dlg').close(); if (count) { r.c = Count.start({ bpm, bar: beats, click: false }); r.t0 = r.c.t0; } else r.t0 = c.currentTime + .3; if (back.length) play(back, r.t0, true).catch(() => {});
     if (video) { r.parts = []; r.m = new MediaRecorder(r.st, { mimeType: MIME(), videoBitsPerSecond: 3e6 }); r.m.ondataavailable = e => e.data.size && r.parts.push(e.data); r.m.onstart = () => { r.on = c.currentTime; }; r.m.start(1000); } else Rec.tape(true);
@@ -27,11 +27,11 @@ const Takes = (() => {
     r.id = setInterval(() => { const s = c.currentTime - r.t0; $('tkc').textContent = s < 0 ? 'Ready' : mmss(s); if (s > 1200) stop(); }, 200);
   }
   async function stop() {
-    const r = rec; if (!r || r.ending) return; r.ending = true; clearInterval(r.id); r.c?.stop(); const c = Snd.ac, secs = c.currentTime - r.t0; halt(); $('tks').disabled = true; let blob, t = { id: 'take-' + uid(), song: r.song, at: Date.now(), on: true, vol: 1, off: 0, ...(Store.user ? { u: Store.user } : {}) };
+    const r = rec; if (!r || r.ending) return; r.ending = true; clearInterval(r.id); r.c?.stop(); const c = Snd.ac, secs = c.currentTime - r.t0; halt(); $('tks').disabled = true; let quiet = false, blob, t = { id: 'take-' + uid(), song: r.song, at: Date.now(), on: true, vol: 1, off: 0, ...(Store.user ? { u: Store.user } : {}) };
     try {
-      if (r.video) { await new Promise(k => { r.m.onstop = k; r.m.stop(); }); r.st.getTracks().forEach(x => x.stop()); blob = new Blob(r.parts, { type: r.m.mimeType }); t = { ...t, kind: 'video', off: Math.round((r.on - r.t0 - out() - .01) * 1000) / 1000, len: c.currentTime - r.on }; }
-      else { await new Promise(k => setTimeout(k, 250)); const T = Rec.tape(false) || [], x = new Int16Array(T.reduce((a, b) => a + b.length, 0)); let p = 0; for (const b of T) { x.set(b, p); p += b.length; } const rate = Rec.rate, from = Math.max(0, Math.round((r.t0 + out() + Rec.lag) * rate) - (T.f || 0)), y = x.slice(from, from + Math.round(Math.max(.2, secs) * rate)); blob = new Blob([y]); t = { ...t, kind: 'pcm', rate, len: y.length / rate }; }
-      const n = of(r.song).filter(x => (x.kind === 'video') === r.video).length + 1; t.name = `${r.video ? 'Video' : 'Take'} ${n}`; if (secs < .3) toast('That was too short to keep'); else { await Store.keepBlob(t.id, blob); put([...all(), t]); }
+      if (r.video) { await new Promise(k => { r.m.onstop = k; r.m.stop(); }); r.st.end(); blob = new Blob(r.parts, { type: r.m.mimeType }); t = { ...t, kind: 'video', off: Math.round((r.on - r.t0 - out() - .01) * 1000) / 1000, len: c.currentTime - r.on }; }
+      else { await new Promise(k => setTimeout(k, 250)); const T = Rec.tape(false) || [], x = new Int16Array(T.reduce((a, b) => a + b.length, 0)); let p = 0; for (const b of T) { x.set(b, p); p += b.length; } const rate = Rec.rate, from = Math.max(0, Math.round((r.t0 + out() + Rec.lag) * rate) - (T.f || 0)), y = x.slice(from, from + Math.round(Math.max(.2, secs) * rate)); blob = new Blob([y]); if (!y.some(v => Math.abs(v) > 300)) quiet = true; t = { ...t, kind: 'pcm', rate, len: y.length / rate }; }
+      const n = of(r.song).filter(x => (x.kind === 'video') === r.video).length + 1; t.name = `${r.video ? 'Video' : 'Take'} ${n}`; if (secs < .3) toast('That was too short to keep'); else { await Store.keepBlob(t.id, blob); put([...all(), t]); if (quiet) toast('Almost nothing was heard. Check the input and its boost'); }
     } catch (e) { console.error(e); toast('That couldn’t be saved. This device may be out of room.'); }
     if (!r.video) Rec.close('take'); $('tkb')?.remove(); rec = null; if (box?.isConnected) draw(); else if (secs >= .3) { if (r.song && Store.get(r.song)) show(Store.get(r.song)); }
   }
