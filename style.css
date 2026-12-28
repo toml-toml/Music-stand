@@ -259,3 +259,4 @@ body.drop:after{content:'Drop to Add';position:fixed;inset:10px;z-index:60;borde
 .stp3 .big b{display:inline;line-height:inherit}.stp3 .big svg{display:inline;vertical-align:-4px}
 .stp3 .big{font-weight:400;font-family:inherit}.stp3 .big b{font-weight:700}
 .upd #a5{position:relative}.upd #a5:after{content:'';position:absolute;top:8px;right:7px;width:10px;height:10px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 2px var(--bg)}
+.lpi{white-space:pre-wrap;font-size:13px;line-height:1.5;margin:0 0 12px;user-select:text}
