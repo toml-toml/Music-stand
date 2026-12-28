@@ -9,6 +9,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Plain JavaScript, HTML and CSS. No build step, no packages, no framework. Files are classic scripts that share top-level names, loaded in the order in `index.html`. Check a name isn't already used before adding one.
 - Must work offline, so nothing may depend on a CDN. Online lookups (artwork, tempos) are extras that fail quietly.
 - Everything at the top of the screen is placed from `--top`. The installed desktop app can hide its title bar (window controls overlay), which makes `--top` bigger.
+- A song's key comes from `Mu.keyOf`: its chords, or for a tab the notes behind the fret numbers. Transposing never changes a tab's key, because tab lines don't transpose.
 - **New piano lesson:** add a line to `lessons.js`, then run `python tests/run.py learn`. Never change an existing `id`; progress is saved under it.
 - **New file:** add it to `index.html` and to `FILES` in `sw.js`.
 
@@ -25,7 +26,8 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `lessons.js` | The piano reading lessons, one line each. How to add one is explained at the top |
 | `clip.js`, `parts.js`, `scan.js`, `ink.js` | Cleaning up pasted tabs, several parts per song, paper scanner, drawing on pages |
 | `extension/` | Chrome extension: an Add to Music Stand button on Ultimate Guitar pages. One press adds the page the person is looking at; it never collects pages by itself. The app's side is `Adder` in `clip.js`. Not part of the offline copy |
-| `cloud.js` | Sync through a private GitHub repository. Not yet used for real |
+| `cloud.js` | Sync through a private GitHub repository. Records with `prog` (lesson progress, play counts) merge by the higher number; everything else, newest edit wins |
+| `plays.js` | Hidden play counts (30 seconds on screen is a play), and what the Stand suggests. Months and days are kept for a yearly recap |
 | `todo.js` | App To-Do, in settings: the owner's ideas, work in progress, bugs and finished things. Kept in the private library, never here |
 | `art.js`, `tempo.js` | Cover art, artist photos, tempo lookup |
 | `start.js`, `sw.js` | Starting up, updates, the offline copy |

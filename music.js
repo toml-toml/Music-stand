@@ -380,5 +380,27 @@ function kindOf(text) {
   b.forEach(x => { if (x.type === 'tab') t += x.lines.length; else if (x.chords && x.chords.length) c++; });
   return t > c * 2.5 ? 'Tab' : 'Chords';
 }
-root.Music = { tones, FAMILIES, inKey, allShapes, kindOf, rootName, ROOTS, MROOTS,  mod, pc, name, parse, shift, simplify, key, useFlats, shapes, voicing, smooth, identify, sheet, intervals, TUNING };
+// The key of a tab, from its fret numbers. Notes that ring longer, bass notes and the last note count for more, and the key whose notes fit best wins.
+// It is a good guess, not a certainty: a key and its relative minor share the same notes. Too few notes gives null.
+const FIT = { '': [.75, .06, .49, .08, .67, .46, .1, .72, .1, .37, .1, .36], m: [.75, .08, .47, .62, .05, .46, .1, .72, .4, .09, .33, .2] };
+const LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, pcOf = l => mod(LETTER[l[0].toUpperCase()] + (l[1] === '#' ? 1 : l[1] === 'b' ? -1 : 0));
+function tabKey(text, blocks) {
+  const head = /tuning\s*[:=-]?\s*((?:[A-G][#b]?[\s,-]*){6})(?![a-z])/i.exec(text), tuned = head ? head[1].match(/[A-G][#b]?/gi).map(pcOf) : null, down = !tuned && /(half|1\/2)[ -]?step (down|lower)|tuned? down (a )?(half|1\/2)/i.test(text) ? 1 : 0;
+  const w = Array(12).fill(0), seq = [], lab = l => /^\s*([A-Ga-g][#b]?)?\s*(?=[|:\-–])/.exec(l); let count = 0, lastLow = null;
+  for (const b of blocks) if (b.type === 'tab') for (let at = 0; at < b.lines.length;) {
+    const left = b.lines.length - at, size = left >= 6 ? 6 : left, G = b.lines.slice(at, at + size), hits = new Map(); at += size; if (size < 4 || G.some(l => !lab(l))) continue;
+    const open = G.map((l, i) => { if (tuned && size === 6) return tuned[5 - i]; const m = lab(l)[1]; return mod((m ? pcOf(m) : [4, 11, 7, 2, 9, 4][size === 6 ? i : i + 2]) - down); });
+    G.forEach((l, i) => { const from = lab(l)[0].length, end = l.lastIndexOf('|'), to = end > from ? end : l.length; for (const m of l.slice(from, to).matchAll(/\d{1,2}/g)) { if (+m[0] > 24) continue; const c = from + m.index; hits.has(c) || hits.set(c, []); hits.get(c).push([i, mod(open[i] + +m[0])]); } });
+    const C = [...hits.keys()].sort((x, y) => x - y);
+    C.forEach((c, k) => { const N = hits.get(c), ring = Math.sqrt(Math.min(12, Math.max(1, (C[k + 1] ?? c + 6) - c))), low = N.reduce((x, y) => y[0] > x[0] ? y : x); for (const [, p] of N) { w[p] += ring; count++; } if (low[0] >= size - 3) { w[low[1]] += ring * .6; lastLow = low[1]; } seq.push(low[1]); });
+  }
+  if (count < 12 || w.filter(Boolean).length < 4) return null; const sum = w.reduce((x, y) => x + y); w[seq[seq.length - 1]] += sum * .05; w[seq[0]] += sum * .02; if (lastLow != null) w[lastLow] += sum * .02;
+  const fit = (P, r) => { const a = w.map((_, i) => w[mod(i + r)]), ma = a.reduce((x, y) => x + y) / 12, mp = P.reduce((x, y) => x + y) / 12; let n = 0, da = 0, dp = 0; for (let i = 0; i < 12; i++) { const x = a[i] - ma, y = P[i] - mp; n += x * y; da += x * x; dp += y * y; } return n / Math.sqrt(da * dp || 1); };
+  let best = null; for (let r = 0; r < 12; r++) for (const mode of ['', 'm']) { const v = fit(FIT[mode], r); if (!best || v > best.v) best = { root: r, mode, v }; }
+  return best.v < .55 ? null : { root: best.root, mode: best.mode, tab: true, seq, v: best.v };
+}
+// The key of anything written as text: the chords decide, unless it is a tab with hardly any
+function keyOf(text) { const p = sheet(text || ''); if (p.seq.length < 4 && kindOf(text) === 'Tab') { const k = tabKey(text, p.blocks); if (k) return k; } return key(p.seq); }
+
+root.Music = { keyOf, tones, FAMILIES, inKey, allShapes, kindOf, rootName, ROOTS, MROOTS,  mod, pc, name, parse, shift, simplify, key, useFlats, shapes, voicing, smooth, identify, sheet, intervals, TUNING };
 })(typeof window === 'undefined' ? globalThis : window);

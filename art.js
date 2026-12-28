@@ -14,7 +14,7 @@ function texNotes(t) { // opening notes of a built-in score, right hand or guita
 const hash = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 function print(s) { // {hue, seq: circle positions in order, notes, key}
   let p = prints.get(s); if (p) return p; let seq = [], notes = s.fp || null, root = null, key = '';
-  if (s.kind === 'chords') { const q = Mu.sheet(s.body || '').seq, k = Mu.key(q), n = (s.capo || 0) + (s.tr || 0); seq = q.map(c => Mu.mod(Mu.parse(c).root + n)); if (k) { root = Mu.mod(k.root + n + (k.mode ? 3 : 0)); key = Mu.rootName(k.root + n, !!k.mode) + k.mode; } }
+  if (s.kind === 'chords') { const q = Mu.sheet(s.body || '').seq, k = Mu.keyOf(s.body), n = (s.capo || 0) + (k?.tab ? 0 : s.tr || 0); seq = k?.tab ? k.seq.map(x => Mu.mod(x + n)) : q.map(c => Mu.mod(Mu.parse(c).root + n)); if (k) { root = Mu.mod(k.root + n + (k.mode ? 3 : 0)); key = Mu.rootName(k.root + n, !!k.mode) + k.mode; } }
   else { if (!notes && s.tex) notes = texNotes(s.tex); if (notes?.length) { seq = notes.map(m => Mu.mod(m)); let best = -1; for (let k = 0; k < 12; k++) { const S = [0, 2, 4, 5, 7, 9, 11].map(x => Mu.mod(x + k)), v = seq.filter(x => S.includes(x)).length + (seq[seq.length - 1] === k ? .6 : 0) + (seq[0] === k ? .3 : 0); if (v > best) { best = v; root = k; } } key = Mu.rootName(root); } }
   const i = root == null ? hash(s.title || s.id) % 12 : POS(root); if (seq.length < 2) { const h = hash(s.title || s.id); seq = [0, 1, 2, 3, 4, 5].map(k => (i + ((h >>> (k * 4)) % 7) - 3 + 12) % 12).map(x => (x * 7) % 12); }
   prints.set(s, p = { hue: HUE(i), i, seq: seq.map(POS), notes, key }); return p;

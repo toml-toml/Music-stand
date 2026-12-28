@@ -19,9 +19,9 @@ try:
   c=p.chromium.launch_persistent_context(tmp,**WHICH,headless=True,viewport={'width':1180,'height':820},args=['--headless=new',f'--disable-extensions-except={EXT}',f'--load-extension={EXT}']);c.set_default_timeout(8000)
   c.route('**/*',lambda r:r.abort() if r.request.url.startswith('http') else r.continue_());c.route('https://tabs.ultimate-guitar.com/**',ug);c.route(LIVE+'**',app);c.add_init_script("if(location.host==='toml-toml.github.io')navigator.serviceWorker.register=()=>Promise.reject()")
   st=lambda g:g.locator('#music-stand-adder #say').inner_text();add=lambda g:g.locator('#music-stand-adder #add').click()
-  # the app is closed: pressing the button opens it and the song still arrives
+  # the app is closed: pressing the button opens it and the song still arrives. That first tab gets the real live page, before the test can step in, so it is reloaded onto the local copy
   n=c.new_page();n.goto(U+'new-song-chords-333?x=1');n.wait_for_timeout(600);n.screenshot(path='shots/ad1.png');add(n);n.wait_for_function("document.querySelector('#music-stand-adder').shadowRoot.querySelector('#say').textContent==='Added'",timeout=15000)
-  a=next(x for x in c.pages if x.url.startswith(LIVE));a.on('pageerror',lambda e:print('ERR',str(e)[:300]) if 'sandboxed' not in str(e) else None);E=a.evaluate
+  a=next(x for x in c.pages if x.url.startswith(LIVE));a.reload();a.wait_for_timeout(1200);a.on('pageerror',lambda e:print('ERR',str(e)[:300]) if 'sandboxed' not in str(e) else None);E=a.evaluate
   s=E("Store.songs()");ck('app opened by itself, one song added',len(s)==1,s);s=s[0];ck('title, artist, capo, who wrote it, link',[s['title'],s['artist'],s['capo'],s.get('by'),s['src'],s['sec']]==['New Song','The Testers',3,'someone',U+'new-song-chords-333','g'],s)
   ck('only the tab, spacing kept',s['body']=='[Verse 1]\nG        G7      C         G\nAmazing grace, how sweet the sound\n         Em       D\nThat saved a wretch like me',repr(s['body']))
   n.reload();n.wait_for_timeout(700);ck('knows it is already there',st(n)=='Already in your library' and not n.locator('#music-stand-adder #add').is_visible(),st(n))

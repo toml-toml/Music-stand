@@ -19,4 +19,13 @@ try:
   E("$('deck').scrollLeft=$('deck').children[1].offsetLeft+$('deck').children[1].offsetWidth/2-$('deck').clientWidth/2");g.wait_for_timeout(700);E("$('home').scrollTop=350");g.wait_for_timeout(500);g.mouse.move(590,330);i=E(at)
   for _ in range(6):g.mouse.wheel(0,-100);g.wait_for_timeout(60)
   g.wait_for_timeout(600);ck('scrolling back up does not catch on the sheets',E(at)==i==1 and E(top)==0,[E(at),i,E(top)])
+  # speed: how long one notch takes to arrive, and a quick spin through several
+  E("$('home').scrollTop=0;$('deck').scrollLeft=0");g.wait_for_timeout(700);g.mouse.move(590,330)
+  E("window.T=0;window.t0=0;$('deck').addEventListener('wheel',()=>{t0||=performance.now()},{capture:true,once:true});(function f(){if(t0&&Math.abs($('deck').children[1].offsetLeft+$('deck').children[1].offsetWidth/2-$('deck').scrollLeft-$('deck').clientWidth/2)<4){T=performance.now()-t0;return}requestAnimationFrame(f)})()")
+  g.mouse.wheel(0,-100);g.wait_for_timeout(700);ms=E("T");print('one notch ms',round(ms));ck('a flip is quick',0<ms<300,ms)
+  E("$('deck').scrollLeft=0");g.wait_for_timeout(700)
+  for _ in range(n-1):g.mouse.wheel(0,-100);g.wait_for_timeout(60)
+  g.wait_for_timeout(350);ck('fast notches all count',E(at)==n-1,[E(at),n]);ck('snapping is back on',E("getComputedStyle($('deck')).scrollSnapType")=='x mandatory',E("getComputedStyle($('deck')).scrollSnapType"))
+  E("()=>{['G','Am','C','A','Bb','Em','F#m','D'].forEach((c,i)=>Store.merge({id:'sk'+i,kind:'chords',sec:'g',title:'K'+c,artist:'',body:Array(4).fill(c+'  '+c+'\\nla la la la la').join('\\n'),added:50+i,updated:1}));dispatchEvent(new Event('library'));front()}");g.wait_for_timeout(900);k=E("[...document.querySelectorAll('.keys b')].map(b=>b.textContent)");R=['A','Bb','B','C','C#','D','Eb','E','F','F#','G','Ab'];alt={'Db':'C#','D#':'Eb','Gb':'F#','G#':'Ab','A#':'Bb'}
+  o=[R.index(alt.get(x.rstrip('m'),x.rstrip('m')))*2+x.endswith('m') for x in k];ck('keys run A to G',len(k)>5 and o==sorted(o),k);print(k);g.screenshot(path='shots/st1.png')
 finally: srv.terminate()
