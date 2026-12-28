@@ -26,10 +26,10 @@ const Rec = (() => {
   }
   // One of several things being recorded at once: an input, or a sound the app makes. All are stamped by the same clock, so they can't drift apart.
   const lines = new Set(), short = l => called(l).replace(/^Default - /, '').replace(/\s*\(.*$/, '').trim() || 'Take';
-  async function line({ id, from, raw }) {
+  async function line({ id, from, raw, soft: gentle }) {
     const ac = Snd.audio(), L = { app: !!from, rate: ac.sampleRate, tape: [], f: null }; lines.add(L); let s = null, src = from, n = null, g = 1;
     L.end = () => { if (!lines.delete(L)) return; s?.getTracks().forEach(t => t.stop()); try { if (n) { src.disconnect(n); n.disconnect(); if (n.port) n.port.onmessage = null; } } catch {} if (!st && !lines.size) try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} };
-    try { if (!from) { Snd.unlisten(); try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {} s = await stream(false, id); g = raw ? 1 : times(boostOf(s)); src = ac.createMediaStreamSource(s); L.name = short(s.getAudioTracks()[0]?.label || ''); L.lag = (s.getAudioTracks()[0]?.getSettings?.().latency || .01) + nudge() / 1000; }
+    try { if (!from) { if (!gentle) Snd.unlisten(); try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {} s = await stream(false, id); g = raw ? 1 : times(boostOf(s)); src = ac.createMediaStreamSource(s); L.name = short(s.getAudioTracks()[0]?.label || ''); L.lag = (s.getAudioTracks()[0]?.getSettings?.().latency || .01) + nudge() / 1000; }
       n = await ear(ac, (f, x) => { L.f ??= f; for (let i = 0; i < x.length; i++) x[i] = soft(x[i] * g); L.tape.push(pcm(x)); }); src.connect(n); return L; } catch (e) { L.end(); throw e; }
   }
   // Inputs that can be ticked, and which of them is the usual one. Without permission they have no names yet, so there is just one.

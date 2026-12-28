@@ -58,11 +58,11 @@ function present(x, sr, midis) {
   return midis.map(m => { const f = fq(m), l = f < 150 ? [3, 4, 5, 6, 7, 8] : f < 240 ? [2, 3, 4] : [1, 2, 3]; let sum = 0, votes = 0; for (const h of l) { if (f * h > sr / 2.2) continue; const a = mag(f * h); sum += a; if (a > .0004 && a > 1.6 * Math.max(mag(fq(m - 1) * h), mag(fq(m + 1) * h))) votes++; } return sum > .0022 && votes >= (l.length > 4 ? 3 : 2); });
 }
 let mic = null;
-async function listen(cb) {
+async function listen(cb, dev) { // dev: a certain input, such as the amp. That one is quiet, so it is turned up
   if (mic) mic(); if (!navigator.mediaDevices?.getUserMedia) throw new Error('nomic');
   ses('play-and-record'); audio();
-  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0 } }); } catch (e) { ses('playback'); throw e; }
-  const src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 8192; src.connect(an); const x = new Float32Array(8192);
+  let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0, ...(dev ? { deviceId: { exact: dev } } : {}) } }); } catch (e) { ses('playback'); throw e; }
+  const src = ac.createMediaStreamSource(st), an = ac.createAnalyser(); an.fftSize = 8192; if (dev) { const g = ac.createGain(); g.gain.value = 8; src.connect(g).connect(an); } else src.connect(an); const x = new Float32Array(8192);
   const id = setInterval(() => { an.getFloatTimeDomainData(x); const tail = x.subarray(4096); let r = 0; for (let i = 6144; i < 8192; i++) r += x[i] * x[i]; cb({ hz: yin(tail, ac.sampleRate), rms: Math.sqrt(r / 2048), has: m => present(x, ac.sampleRate, m) }); }, 60);
   return mic = () => { clearInterval(id); st.getTracks().forEach(t => t.stop()); src.disconnect(); mic = null; ses('playback'); };
 }
