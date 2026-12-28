@@ -47,7 +47,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 
 ## Trying a change
 
-`python serve.py`, then open http://localhost:8000 in **Chrome** (Web MIDI needs Chrome or Edge). The local page has its own empty library. The live library is untouched. Only one tab should use the Launchpad at a time, so close the live app first.
+`python serve.py`, then open http://localhost:8000 in **Chrome** (Web MIDI needs Chrome or Edge). The local page has its own library, empty at first. With a sync key it is a sandbox (`box` in `cloud.js`): it copies the real library in and never sends anything out, and Sync Devices, Start Over makes a fresh copy. Keep it that way; `tests/sync.py` checks it. Only one tab should use the Launchpad at a time, so close the live app first.
 
 ## Tests
 

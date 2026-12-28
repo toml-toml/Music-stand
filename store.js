@@ -83,6 +83,7 @@ const newer = (r, l) => !l || (listed(r.id) && !r.deleted && !l.deleted && blank
 
 // For sync: take in another device's copy as is, and list or keep files without holding them all in memory.
 const merge = s => { own.set(s.id, s); window.partsStale?.(); tx('songs', o => o.put(s, s.id)).catch(() => {}); };
+const wipe = () => { own.clear(); window.partsStale?.(); return tx('songs', o => o.clear()); }; // only for starting the sandbox over
 const fileIds = () => tx('files', s => s.getAllKeys(), 'readonly').catch(() => Object.keys(mem));
 const keepFile = (id, b64) => tx('files', s => s.put({ b64, synced: true }, id)).catch(() => { mem[id] = { b64, synced: true }; });
 
@@ -111,6 +112,6 @@ function deleteFolder(f) { const ids = idsOf(f); drop(f); return () => setIds(f,
 const keepBlob = (id, b) => tx('files', s => s.put(b, id)), blob = id => tx('files', s => s.get(id), 'readonly'), dropBlob = id => tx('files', s => s.delete(id)).catch(() => {}), blobIds = pre => fileIds().then(L => L.filter(x => String(x).startsWith(pre)));
 const putImg = (k, v) => tx('files', s => s.put(v, 'img:' + k)).catch(() => {});
 const imgs = () => idb ? new Promise(ok => { const o = [], q = idb.transaction('files').objectStore('files').openCursor(IDBKeyRange.bound('img:', 'img:\uffff')); q.onsuccess = () => { const c = q.result; if (!c) return ok(o); o.push([c.key.slice(4), c.value]); c.continue(); }; q.onerror = () => ok(o); }) : Promise.resolve([]);
-Object.assign(window, { Store: { DROPPED, turns, merge, newer, friends, setFriends, songsOf, dropFriend, get user() { return U; }, set user(id) { setUser(id); }, get owner() { return O?.id || ''; }, setOwner, lapsed: () => U !== (O?.id || '') && Date.now() - seen > HOURS, fileIds, keepFile, keepBlob, blob, dropBlob, blobIds, putImg, imgs, addedOf, folders, inFolder, addTo, takeOut, order, addFolder, renameFolder, deleteFolder, own, get state() { return state; }, songs, get, save, fileFor, putFile, getLocal, secOf, typeOf, PART,
+Object.assign(window, { Store: { DROPPED, turns, merge, wipe, newer, friends, setFriends, songsOf, dropFriend, get user() { return U; }, set user(id) { setUser(id); }, get owner() { return O?.id || ''; }, setOwner, lapsed: () => U !== (O?.id || '') && Date.now() - seen > HOURS, fileIds, keepFile, keepBlob, blob, dropBlob, blobIds, putImg, imgs, addedOf, folders, inFolder, addTo, takeOut, order, addFolder, renameFolder, deleteFolder, own, get state() { return state; }, songs, get, save, fileFor, putFile, getLocal, secOf, typeOf, PART,
   ready: null, async boot() { idb = await open; if (idb) try { (await tx('songs', o => o.getAll(), 'readonly')).forEach(s => own.has(s.id) || own.set(s.id, s)); } catch {} booted = true; if (U && !friends().some(u => u.id === U)) setUser(O?.id || ''); for (const id of DROPPED) { const o = own.get(id); if (o && !o.deleted && blank(o)) save({ ...o, deleted: true }); } window.partsStale?.(); connect(); } } });
 }
