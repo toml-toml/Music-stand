@@ -1,12 +1,18 @@
 document.body.classList.toggle('plain', !ls.get('glass', true)); document.body.classList.toggle('dsm', ls.get('dsm', true));
+// The title bar of the installed app takes the page's own color, which changes with the song and with light and dark
+{
+  const m = document.createElement('meta'), c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); m.name = 'theme-color'; document.head.append(m); let t = 0;
+  const tint = () => { c.fillStyle = getComputedStyle(document.body).backgroundColor; c.fillRect(0, 0, 1, 1); m.content = `rgb(${[...c.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ')})`; }, later = () => { clearTimeout(t); t = setTimeout(tint, 600); }; // once the color has finished fading
+  tint(); new MutationObserver(later).observe(document.body, { attributes: true, attributeFilter: ['style'] }); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', later);
+}
 // Start up, and keep the offline copy fresh.
 setBpm(bpm); home();
 (Store.ready = Store.boot()).then(() => { loadProg(true); refresh(); welcome(); setTimeout(Clip.mend, 900); return Art.boot(); }).then(() => { dispatchEvent(new Event('artwork')); setTimeout(Art.sweep, 1500); setTimeout(Tempo.sweep, 6000); Cloud.start(); Gear.start(); setTimeout(prep, 400); });
 // Work out every song's key, color and cover in short bursts while nothing else is happening, so lists open instantly
 function prep() { const L = Store.songs(); let i = 0; (function go() { const t = performance.now(); while (i < L.length && performance.now() - t < 6) { const s = L[i++]; info(s); Art.print(s); img(s, 1); } if (i < L.length) setTimeout(go, 24); })(); }
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; if (!$('home').hidden && !picking && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) home(); else if (cur?.kind === 'score') scoreView.lay?.(); });
-// Updates. The new version downloads in the background; a restart switches to it. BUILD must match the number in sw.js.
-const BUILD = 34, Update = (() => {
+// Updates. The new version downloads in the background; a restart switches to it. BUILD must match the number in sw.js, and only ever goes up: devices compare it. VERSION is what people see.
+const BUILD = 35, VERSION = '0.' + BUILD, Update = (() => {
   const can = !hosted && 'serviceWorker' in navigator && location.protocol !== 'file:', U = { ready: false, can }; let reg = null, at = 0, busy = false;
   const mark = () => { U.ready = true; document.body.classList.add('upd'); if ($('s9l')) $('s9l').textContent = 'Restart to Update'; };
   const latest = async () => +(/music-stand-(\d+)/.exec(await (await fetch('sw.js?at=' + Date.now(), { cache: 'no-store' })).text())?.[1] || 0);
@@ -14,7 +20,7 @@ const BUILD = 34, Update = (() => {
   U.start = () => { const had = !!navigator.serviceWorker.controller; at = Date.now(); navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => {}); navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || busy) return; mark(); toast('A new version is ready.', 'Restart', () => location.reload()); }); document.addEventListener('visibilitychange', look); addEventListener('online', look); setInterval(look, 6e4 * 30); };
   U.now = async say => { // the button in Settings
     if (busy) return; if (U.ready) return location.reload(); if (navigator.onLine === false) return say('You’re offline. Connect and try again.'); busy = true; say('Checking'); let v = 0; try { v = await latest(); } catch {}
-    if (!v) { busy = false; return say('Couldn’t check. Try again in a minute.'); } if (v <= BUILD) { busy = false; return say('You’re up to date'); } say(`Getting version ${v}`);
+    if (!v) { busy = false; return say('Couldn’t check. Try again in a minute.'); } if (v <= BUILD) { busy = false; return say('You’re up to date'); } say('Getting the new version');
     const inNew = () => caches.has('music-stand-' + v).then(async h => h && !(await caches.has('music-stand-' + BUILD))), t0 = Date.now(); reg ||= await navigator.serviceWorker.getRegistration().catch(() => null); reg?.update().catch(() => {});
     while (Date.now() - t0 < 45e3) { await new Promise(r => setTimeout(r, 500)); if (await inNew().catch(() => false)) return location.reload(); }
     try { await latest(); await reg?.unregister(); for (const k of await caches.keys()) if (/^music-stand-/.test(k)) await caches.delete(k); location.reload(); } catch { busy = false; say('The download didn’t finish. Try again in a minute.'); } // stuck: fetch everything fresh. Songs are kept elsewhere and aren’t touched.

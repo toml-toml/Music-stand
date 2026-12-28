@@ -1,0 +1,22 @@
+# The mouse wheel on the Stand: over a sheet it flips through them, anywhere else it scrolls the page.
+from common import *
+import subprocess,time
+srv=subprocess.Popen([sys.executable,'-m','http.server','8420','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+from playwright.sync_api import sync_playwright
+def ck(n,ok,x=''): print('PASS' if ok else 'FAIL',n,x if not ok else '')
+try:
+ with sync_playwright() as p:
+  b=p.chromium.launch();g=b.new_context(viewport={'width':1180,'height':700},service_workers='block').new_page();g.set_default_timeout(8000);g.on('pageerror',lambda e:print('ERR',str(e)[:300]) if 'sandboxed' not in str(e) else None);g.goto('http://localhost:8420/');g.wait_for_timeout(1500);E=g.evaluate
+  at="(()=>{const d=$('deck'),m=d.scrollLeft+d.clientWidth/2,C=[...d.children];return C.reduce((a,c,i)=>Math.abs(c.offsetLeft+c.offsetWidth/2-m)<Math.abs(C[a].offsetLeft+C[a].offsetWidth/2-m)?i:a,0)})()";top="$('home').scrollTop";n=E("$('deck').children.length")
+  ck('enough sheets to test',n>=3,n);g.mouse.move(590,330);g.mouse.wheel(0,-100);g.wait_for_timeout(800);ck('wheel up, next sheet',[E(at),E(top)]==[1,0],[E(at),E(top)])
+  g.mouse.wheel(0,100);g.wait_for_timeout(800);ck('wheel down, back one',[E(at),E(top)]==[0,0],[E(at),E(top)])
+  for _ in range(n+4):g.mouse.wheel(0,-100);g.wait_for_timeout(140)
+  g.wait_for_timeout(900);ck('a fast spin stops on the last sheet',[E(at),E(top)]==[n-1,0],[E(at),n,E(top)])
+  for _ in range(n+4):g.mouse.wheel(0,100);g.wait_for_timeout(140)
+  ck('and back on the first, page still',E(at)<=1 and E(top)==0,[E(at),E(top)]);g.wait_for_timeout(1300);ck('  on the first one',E(at)==0,E(at))
+  g.mouse.wheel(0,100);g.wait_for_timeout(500);ck('then the page scrolls down',E(top)>0,E(top))
+  E("$('home').scrollTop=0");g.wait_for_timeout(300);i=E(at);h=E("$('deck').getBoundingClientRect().bottom");g.mouse.move(590,min(690,h+10));g.mouse.wheel(0,100);g.wait_for_timeout(500);ck('below the sheets it scrolls the page',E(top)>0 and E(at)==i,[E(top),E(at)])
+  E("$('deck').scrollLeft=$('deck').children[1].offsetLeft+$('deck').children[1].offsetWidth/2-$('deck').clientWidth/2");g.wait_for_timeout(700);E("$('home').scrollTop=350");g.wait_for_timeout(500);g.mouse.move(590,330);i=E(at)
+  for _ in range(6):g.mouse.wheel(0,-100);g.wait_for_timeout(60)
+  g.wait_for_timeout(600);ck('scrolling back up does not catch on the sheets',E(at)==i==1 and E(top)==0,[E(at),i,E(top)])
+finally: srv.terminate()

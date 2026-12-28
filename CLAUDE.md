@@ -8,6 +8,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 
 - Plain JavaScript, HTML and CSS. No build step, no packages, no framework. Files are classic scripts that share top-level names, loaded in the order in `index.html`. Check a name isn't already used before adding one.
 - Must work offline, so nothing may depend on a CDN. Online lookups (artwork, tempos) are extras that fail quietly.
+- Everything at the top of the screen is placed from `--top`. The installed desktop app can hide its title bar (window controls overlay), which makes `--top` bigger.
 - **New piano lesson:** add a line to `lessons.js`, then run `python tests/run.py learn`. Never change an existing `id`; progress is saved under it.
 - **New file:** add it to `index.html` and to `FILES` in `sw.js`.
 
@@ -41,7 +42,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 ## Going live
 
 1. Run the tests. Don't ship if any fail.
-2. Raise the version in **both** `sw.js` (`music-stand-N`) and `start.js` (`BUILD = N`). They must match, or devices won't update.
+2. Raise the version in **both** `sw.js` (`music-stand-N`) and `start.js` (`BUILD = N`). They must match, or devices won't update. This number only ever goes up. People see `VERSION` in `start.js`: 0.35 and so on until the owner calls testing finished, then 1.0, 1.1.
 3. `git pull`, commit, push to `main`. Pages takes about a minute and a half.
 4. On each device: settings, then Check for Updates.
 
