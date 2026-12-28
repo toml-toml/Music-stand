@@ -120,7 +120,7 @@ const stale = t => t && Date.now() - t > 30 * DAY, changed = () => dispatchEvent
 function runner(job, delay) { let busy = false, again = false, d = 0, t = 0; const go = async () => { if (busy) { again = true; return; } if (!on()) return; busy = true; again = false; clearTimeout(t); let late = 0; try { late = await job(); } catch (e) { console.warn('Artwork lookup paused', e.message); late = 1; } busy = false; if (again) return go(); if (late) t = setTimeout(go, d = Math.min(36e5, (d || delay) * 2)); else d = 0; }; return go; }
 const covers = runner(async () => { // fill in whatever is missing, newest songs first
   let late = 0;
-  for (const s of Store.turns(s => !s.id.startsWith('st-') && real(s.artist))) {
+  for (const s of Store.turns(s => real(s.artist))) {
     if (!on()) break; const now = Store.get(s.id); if (!now) continue; const A = now.art;
     if (A?.k && !M.has(A.k)) { const u = A.k.startsWith('rg:') ? capt(A.k.slice(3)) : A.u; if (u && await keep(A.k, u)) changed(); else late++; continue; }
     if (A && !(A.none && (A.none < since || stale(A.none)))) continue;
@@ -130,7 +130,7 @@ const covers = runner(async () => { // fill in whatever is missing, newest songs
     const f = Store.get(s.id); if (f && (!f.art || f.art.none) && f.title === now.title && f.artist === now.artist) { const n = { ...f, art }; if (cur?.id === n.id) cur = n; Store.save(n); changed(); }
   } return late; }, 3e4);
 const photos = runner(async () => {
-  let late = 0; const A = new Map(); for (const s of Store.songs()) if (real(s.artist) && (!s.id.startsWith('st-') || /Beethoven/.test(s.artist))) { const k = norm(s.artist), o = A.get(k) || [s.artist, null, []]; o[1] ||= s.art?.aid; if (!s.id.startsWith('st-')) o[2].push(s); A.set(k, o); }
+  let late = 0; const A = new Map(); for (const s of Store.songs()) if (real(s.artist)) { const k = norm(s.artist), o = A.get(k) || [s.artist, null, []]; o[1] ||= s.art?.aid; o[2].push(s); A.set(k, o); }
   for (const [k, [n, id, L]] of [...A].sort((a, b) => a[1][2].every(empty) - b[1][2].every(empty))) { if (!on()) break; const m = M.get('ar:' + k), p = picked(n), c = checked()[k]; if (p?.d || (p?.u ? m?.pu === p.u : c && Date.now() - c < 180 * DAY && m && (m.u || !stale(m.none)))) continue; try { await findFace(n, id, L); saw(k, Date.now()); changed(); } catch { late++; } } return late; }, 2e4);
 const since = ls.get('clib') || (ls.set('clib', Date.now()), Date.now()); // songs with no cover from before the bigger search get another look, except where you removed it yourself
 const sweep = () => { covers(); photos(); };

@@ -1,7 +1,7 @@
 from common import *
 import subprocess,time,json,hashlib,base64,re
 from playwright.sync_api import sync_playwright
-srv=subprocess.Popen([sys.executable,'-m','http.server','8271','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8271',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 # a small stand-in for GitHub's git API
 B={};T={};C={};G={'ref':None,'private':True,'key':'github_pat_good0123456789','log':[],'race':None}
 h=lambda k,b:hashlib.sha1(k.encode()+b' %d\0'%len(b)+b).hexdigest()
@@ -50,7 +50,7 @@ try:
   mine="Store.songs().filter(s=>!s.id.startsWith('st-')).map(s=>s.title).sort()"
   pc=dev('pc',1280,800);pad=dev('pad',1180,820);ph=dev('phone',393,852)
   for i in range(30):pc.evaluate("i=>Store.save({id:'spc'+i,sec:'g',title:'PC '+i,artist:'',kind:'chords',body:'G C\\nla é ♭'})",i)
-  pad.evaluate("Store.save({id:'spad1',sec:'p',title:'Pad song',artist:'',kind:'chords',body:'Am'});Store.addTo('Gig',['spad1','st-ode'])")
+  pad.evaluate("Store.save({id:'st-ode',sec:'p',title:'Ode to Joy',artist:'',kind:'chords',body:'C'});Store.save({id:'spad1',sec:'p',title:'Pad song',artist:'',kind:'chords',body:'Am'});Store.addTo('Gig',['spad1','st-ode'])")
   open_(pc);pc.wait_for_timeout(300);pc.screenshot(path='shots/s0.png');pc.click('#ex');open_(ph);ph.wait_for_timeout(300);ph.screenshot(path='shots/s1.png');ph.click('#ex')
   conn(pc,'wrong');print('bad key  :',pc.inner_text('#ce'));pc.click('#ex');conn(pc,repo='me/missing');print('no repo  :',pc.inner_text('#ce'));pc.click('#ex');G['private']=False;conn(pc);print('public   :',pc.inner_text('#ce'));G['private']=True;pc.click('#ex')
   n=len(G['log']);conn(pc);print('connected:',pc.inner_text('#cst'),'| requests',len(G['log'])-n,'| commits',len(C));pc.screenshot(path='shots/s2.png');pc.click('#ex')

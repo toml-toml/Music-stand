@@ -2,7 +2,7 @@
 from common import *
 import subprocess,time,re
 MIDI=re.search(r'MIDI="""(.*?)"""',open('gear.py',encoding='utf8').read(),re.S)[1]
-srv=subprocess.Popen([sys.executable,'-m','http.server','8415','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8415',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 from playwright.sync_api import sync_playwright
 def ck(n,ok,x=''): print('PASS' if ok else 'FAIL',n,x if not ok else '')
 try:

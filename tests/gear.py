@@ -1,14 +1,14 @@
 from common import *
 import subprocess,time,json
 from playwright.sync_api import sync_playwright
-srv=subprocess.Popen([sys.executable,'-m','http.server','8311','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8311',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 MIDI="""(()=>{const mk=(n,t)=>({name:n,type:t,state:'connected',sent:[],send(d,at){this.sent.push([Array.from(d),at])},onmidimessage:null});const I={},O={};window.fm={I,O,acc:null,add(n){I[n]=mk(n,'input');O[n]=mk(n,'output');this.acc&&this.acc.onstatechange&&this.acc.onstatechange()},play(n,...d){I[n].onmidimessage({data:new Uint8Array(d)})}};navigator.requestMIDIAccess=async o=>{window.fmo=o;return fm.acc={inputs:new Map(Object.entries(I)),outputs:new Map(Object.entries(O)),onstatechange:null,get _(){return 1}}};
 const HID={requestDevice:async o=>{window.hidf=o;return window.fakeAmp?[window.fakeAmp]:[]},addEventListener(t,f){this['on'+t]=f}};Object.defineProperty(navigator,'hid',{value:HID,configurable:true})})()"""
 try:
  with sync_playwright() as p:
   b=p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']);c=b.new_context(viewport={'width':1280,'height':860},reduced_motion='reduce',service_workers='block');c.add_init_script(MIDI);g=c.new_page();g.set_default_timeout(6000);g.on('pageerror',lambda e:print('ERR',str(e)[:200],(e.stack or '')[:400]));g.on('console',lambda m:print('CON',m.text[:200]) if m.type=='error' and '503' not in m.text and 'ERR_' not in m.text else None)
   S=lambda n:(g.wait_for_timeout(350),g.screenshot(path=f'shots/m{n}.png'));E=g.evaluate
-  g.goto('http://localhost:8311/');g.wait_for_timeout(2000);g.click('#tbs [data-v=gear]');S(0);g.click('#gt');g.wait_for_function("Amp.on",timeout=20000);g.wait_for_timeout(300)
+  g.goto('http://localhost:8311/');g.wait_for_timeout(2000);samples(g);g.click('#tbs [data-v=gear]');S(0);g.click('#gt');g.wait_for_function("Amp.on",timeout=20000);g.wait_for_timeout(300)
   print('amp',E("[Amp.st.model,Amp.st.fw,Amp.st.slots.filter(Boolean).length,Amp.st.slot]"),g.inner_text('.gt h2'));S(1)
   A="Amp.dev.state()";P=lambda n,p:E(f"{A}.c.audioGraph.nodes.find(k=>k.nodeId==='{n}').dspUnitParameters.{p}")
   k=g.locator('.kn[data-n=amp][data-p=gain]').bounding_box();v0=P('amp','gain');g.mouse.move(k['x']+40,k['y']+40);g.mouse.down();g.mouse.move(k['x']+40,k['y']-20,steps=12);g.mouse.up();g.wait_for_timeout(150);print('knob',v0,'->',P('amp','gain'),'shows',g.inner_text('.kn[data-n=amp][data-p=gain] b'),'edited',g.is_visible('#gdt'),'msgs',E("Amp.log.filter(l=>/> 34/.test(l)).length"))

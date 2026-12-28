@@ -1,7 +1,7 @@
 # The installed desktop app: its title bar matches the page, and with the bar hidden nothing sits under the window buttons.
 from common import *
 import subprocess,time,json
-srv=subprocess.Popen([sys.executable,'-m','http.server','8419','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8419',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 from playwright.sync_api import sync_playwright
 def ck(n,ok,x=''): print('PASS' if ok else 'FAIL',n,x if not ok else '')
 try:

@@ -1,11 +1,11 @@
 from common import *
 import subprocess,time,re,sys
 MIDI=re.search(r'MIDI="""(.*?)"""',open('gear.py',encoding='utf8').read(),re.S)[1]
-srv=subprocess.Popen([sys.executable,'-m','http.server','8414','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8414',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 from playwright.sync_api import sync_playwright
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']);c=b.new_context(viewport={'width':1180,'height':900},service_workers='block');c.add_init_script(MIDI);g=c.new_page();g.on('pageerror',lambda e:print('ERR',str(e)[:200]) if 'sandboxed' not in str(e) else None);g.on('console',lambda m:print('CON',m.text[:200]) if m.type=='error' and 'Failed to load' not in m.text else None);g.goto('http://localhost:8414/');g.wait_for_timeout(1000);E=g.evaluate
+  b=p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']);c=b.new_context(viewport={'width':1180,'height':900},service_workers='block');c.add_init_script(MIDI);g=c.new_page();g.on('pageerror',lambda e:print('ERR',str(e)[:200]) if 'sandboxed' not in str(e) else None);g.on('console',lambda m:print('CON',m.text[:200]) if m.type=='error' and 'Failed to load' not in m.text else None);g.goto('http://localhost:8414/');g.wait_for_timeout(1000);samples(g);E=g.evaluate
   E("fm.add('Launchpad Pro Standalone Port')");g.click('#tbs [data-v=gear]');g.click('#gvs [data-v=pads]');g.wait_for_timeout(200);g.click('#gm1');g.wait_for_timeout(3000)
   c.new_cdp_session(g).send('Emulation.setCPUThrottlingRate',{'rate':4})
   print('base',E('[Snd.ac.baseLatency,Snd.ac.outputLatency]'),g.inner_text('#gdl'));g.screenshot(path='shots/la.png')

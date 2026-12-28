@@ -7,9 +7,9 @@ const tx = (st, fn, mode = 'readwrite') => idb ? new Promise((ok, no) => { const
 const mem = {};
 const putFile = (id, v) => { mem[id] = v; return tx('files', s => s.put(v, id)).catch(() => {}); };
 const getLocal = id => mem[id] ? Promise.resolve(mem[id]) : tx('files', s => s.get(id), 'readonly').catch(() => null);
-// Built in: only the starter pieces, shown to Tom, whose own records carry no user; a friend's carry `u` and start empty.
+// Nothing is built in: every library starts empty. Tom's own records carry no user; a friend's carry `u`.
 // Songs saved from Ultimate Guitar have ids that start with ug. They live in the library like any other song, and wait to be filled in.
-const BUILT = new Map(STARTERS.map(s => [s.id, s])), listed = id => /^ug[p\d]/.test(id), FILL = 'fugtodo', blank = s => s.kind === 'chords' && !(s.body || '').trim(), HOURS = 3 * 36e5;
+const listed = id => /^ug[p\d]/.test(id), FILL = 'fugtodo', blank = s => s.kind === 'chords' && !(s.body || '').trim(), HOURS = 3 * 36e5;
 // Every device belongs to someone: Tom, unless it was set up for a friend. Anyone else using it is a guest, and it goes back to its owner afterwards.
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch {} };
 let booted = false, O = read('ms-owner'), U = O?.id || ''; { const w = read('ms-user'); if (w && Date.now() - w.at < HOURS) U = w.id; }
@@ -17,18 +17,18 @@ let seen = Date.now(); const setUser = id => { U = id; seen = Date.now(); write(
 const friends = () => { const L = own.get('gear-users')?.list || []; return O && !L.some(u => u.id === O.id) ? [O, ...L] : L; }, setFriends = list => { const o = O && list.find(u => u.id === O.id); if (o) write('ms-owner', O = o); save({ id: 'gear-users', kind: 'gear', list }); };
 const setOwner = id => { O = friends().find(u => u.id === id) || null; write('ms-owner', O); setUser(U); };
 const song = s => !s.deleted && s.kind !== 'folder' && s.kind !== 'ink' && s.kind !== 'gear', mine = s => (s.u || '') === U;
-const songs = () => { const o = []; if (!U) for (const s of BUILT.values()) if (!own.has(s.id)) o.push(s); for (const s of own.values()) if (song(s) && mine(s)) o.push(s); return o; };
+const songs = () => { const o = []; for (const s of own.values()) if (song(s) && mine(s)) o.push(s); return o; };
 // Every song that passes a test, one at a time for slow lookups: ones with music in them first, then the newest. A song added halfway through is picked up next.
 function* turns(ok) { const did = new Set(); for (;;) { let b = null; for (const s of songs()) if (!did.has(s.id) && ok(s) && (!b || (blank(s) - blank(b) || addedOf(b) - addedOf(s)) < 0)) b = s; if (!b) return; did.add(b.id); yield b; } }
 const DROPPED = ['ugp23852262', 'ugp25212044']; // two unfinished tabs Tom took off his list
 const songsOf = u => [...own.values()].filter(s => song(s) && (s.u || '') === u);
 function dropFriend(u) { const was = friends(), L = [...own.values()].filter(s => s.u === u && !s.deleted); L.forEach(s => save({ ...s, deleted: true })); setFriends(was.filter(x => x.id !== u)); return () => { L.forEach(s => { getLocal(s.id).then(f => f && putFile(s.id, { ...f, synced: false })); save({ ...s }, true); }); setFriends(was); }; }
-const get = id => { const s = own.get(id); return s ? (s.deleted ? null : s) : BUILT.get(id); };
+const get = id => { const s = own.get(id); return s && !s.deleted ? s : null; };
 let state = ''; const status = t => { state = t; };
 const queue = new Map(); let pushing = false, timer;
 function save(s, now) {
   if (!s.u && own.get(s.id)?.u) s.u = own.get(s.id).u;
-  if (U && !own.has(s.id) && !BUILT.has(s.id) && s.kind !== 'gear' && s.kind !== 'ink') s.u = U;
+  if (U && !own.has(s.id) && s.kind !== 'gear' && s.kind !== 'ink') s.u = U;
   const was = own.get(s.id); // artwork or a tempo found for a listed song nobody has touched is not an edit, so it must never beat a real one from another device
   s.updated = was && listed(s.id) && blank(s) && !s.deleted && !was.deleted && !(was.updated > 1e6) && ['title', 'artist', 'fav', 'capo', 'part', 'of'].every(k => s[k] === was[k]) ? (was.updated || 0) + 1 : Date.now(); own.set(s.id, s);
   tx('songs', o => o.put(s, s.id)).catch(() => status(db ? '' : 'Not saving in this browser'));
@@ -87,7 +87,7 @@ const fileIds = () => tx('files', s => s.getAllKeys(), 'readonly').catch(() => O
 const keepFile = (id, b64) => tx('files', s => s.put({ b64, synced: true }, id)).catch(() => { mem[id] = { b64, synced: true }; });
 
 // Which side of the app a song belongs to. Older songs have no 'sec', so work it out.
-const secOf = s => s.sec || STARTERS.find(x => x.id === s.id)?.sec || (s.kind === 'chords' ? 'g' : s.kind === 'pdf' || s.kind === 'img' ? 'p' : 'g');
+const secOf = s => s.sec || (s.kind === 'chords' ? 'g' : s.kind === 'pdf' || s.kind === 'img' ? 'p' : 'g');
 const typeOf = s => s.kind === 'pdf' ? 'PDF' : s.kind === 'img' ? 'Photo' : s.tab ? 'Tab' : s.kind === 'score' ? (secOf(s) === 'p' ? 'Sheet' : 'Score') : s.type || M.kindOf(s.body);
 // When a song was added. Older songs carry the time in their id.
 const addedOf = s => s.added || (/^s[0-9a-z]{13}$/.test(s.id) && parseInt(s.id.slice(1, -5), 36)) || 0;

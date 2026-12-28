@@ -16,7 +16,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 |---|---|
 | `app.js` | Screens, navigation, chord sheets, metronome, settings |
 | `store.js` | The library, in IndexedDB. Songs, folders, ink and gear are all records |
-| `songs.js`, `users.js` | Starter pieces (public domain, shown to the owner only), friends as separate users who start empty. Never build anyone's own songs into the code: they live in the private library |
+| `users.js` | Friends as separate users. Every library starts empty: never build songs into the app, not even public-domain ones. `tests/songs.js` holds sample pieces for the tests only |
 | `audio.js` | `Snd`: the audio context, sampled piano and guitar, microphone listening |
 | `gear.js` | MIDI: Launchpad (`LP`), USB piano, looper. The Gear page |
 | `loops.js`, `drums.js` | Loops, drum kit, beat maker and lessons |
@@ -24,6 +24,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `score.js`, `tab.js`, `learn.js`, `theory.js`, `music.js` | Sheet music (alphaTab), tab writer, note reading, chords and theory |
 | `lessons.js` | The piano reading lessons, one line each. How to add one is explained at the top |
 | `clip.js`, `parts.js`, `scan.js`, `ink.js` | Cleaning up pasted tabs, several parts per song, paper scanner, drawing on pages |
+| `extension/` | Chrome extension: an Add to Music Stand button on Ultimate Guitar pages. One press adds the page the person is looking at; it never collects pages by itself. The app's side is `Adder` in `clip.js`. Not part of the offline copy |
 | `cloud.js` | Sync through a private GitHub repository. Not yet used for real |
 | `todo.js` | App To-Do, in settings: the owner's ideas, work in progress, bugs and finished things. Kept in the private library, never here |
 | `art.js`, `tempo.js` | Cover art, artist photos, tempo lookup |

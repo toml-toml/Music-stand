@@ -1,13 +1,13 @@
 from common import *
 import subprocess,time
-srv=subprocess.Popen([sys.executable,'-m','http.server','8397','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8397',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 from playwright.sync_api import sync_playwright
 def ck(n,ok,x=''): print('PASS' if ok else 'FAIL',n,x if not ok else '')
 try:
  with sync_playwright() as p:
   b=p.chromium.launch()
   for nm,w,h in [('ph',390,844),('pad',1180,820)]:
-    print(nm);c=b.new_context(viewport={'width':w,'height':h},service_workers='block',has_touch=True);g=c.new_page();g.on('pageerror',lambda e:print('ERR',str(e)[:300]) if 'sandboxed' not in str(e) else None);g.goto('http://localhost:8397/');g.wait_for_timeout(1000);E=g.evaluate;cd=c.new_cdp_session(g)
+    print(nm);c=b.new_context(viewport={'width':w,'height':h},service_workers='block',has_touch=True);g=c.new_page();g.on('pageerror',lambda e:print('ERR',str(e)[:300]) if 'sandboxed' not in str(e) else None);g.goto('http://localhost:8397/');g.wait_for_timeout(1000);samples(g);E=g.evaluate;cd=c.new_cdp_session(g)
     def T(t,x=0,y=0): cd.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[] if t=='touchEnd' else [{'x':x,'y':y}]})
     def sw(x0,x1,y0=400,y1=None,n=12,hold=0,shot=None):
       y1=y0 if y1 is None else y1;T('touchStart',x0,y0)

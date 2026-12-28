@@ -23,7 +23,11 @@ async function sound(all) {
 }
 const ready = () => { const b = $('t1'); if (cur?.kind === 'score' && b && b.disabled && SW.score) { b.disabled = false; b.style.opacity = ''; } };
 const needsAll = s => s.tracks.some(t => t.isPercussion || t.playbackInfo.primaryChannel === 9 || ![0, 1, 24, 25].includes(t.playbackInfo.program));
-async function warm() { try { const a = await engine(); if (!cur) a.tex(STARTERS.find(s => s.id === 'st-ode').tex); // draw one piece out of sight so the first real one is quick
+async function warm() { try { const a = await engine(); if (!cur) a.tex(`\\title "Warm up" \\tempo 90 .
+\\track "Piano" \\staff{score} \\tuning piano \\instrument acousticgrandpiano \\clef G2 \\ts 4 4
+c4.4 d4 e4.8 f4 g4.4
+\\staff{score} \\tuning piano \\clef F4
+(c3 e3 g3).1`); // draw a bar out of sight so the first real one is quick
     } catch (e) { console.error(e); } }
 async function scoreView() {
   const my = ++run, P = sec === 'p', pl = $('sv'); hand = 'both'; builder = false; pt = 0; SW.score = null; SW.moved = false; $('play').hidden = true; $('score').style.opacity = 0; $('sh').innerHTML = head(cur, [cur.level && `<span>Level <b>${cur.level}</b></span>`, cur.tempo && `<span>Tempo <b>${esc(cur.tempo)}</b></span>`].filter(Boolean).join('')); pl.classList.remove('off'); pl.scrollTop = 0; KB = null; LP = null; loopPick(false);

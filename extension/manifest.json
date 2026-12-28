@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Add to Music Stand",
+  "version": "1.0",
+  "description": "Puts an Add to Music Stand button on Ultimate Guitar pages. One press sends the song you are looking at to the app.",
+  "icons": { "128": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "host_permissions": ["https://toml-toml.github.io/Music-stand/*", "http://localhost:8000/*"],
+  "content_scripts": [
+    { "matches": ["https://tabs.ultimate-guitar.com/*"], "js": ["page.js"] },
+    { "matches": ["https://toml-toml.github.io/Music-stand/*", "http://localhost:8000/*"], "js": ["app.js"] }
+  ]
+}

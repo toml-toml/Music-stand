@@ -1,12 +1,12 @@
 # The mouse wheel on the Stand: over a sheet it flips through them, anywhere else it scrolls the page.
 from common import *
 import subprocess,time
-srv=subprocess.Popen([sys.executable,'-m','http.server','8420','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8420',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 from playwright.sync_api import sync_playwright
 def ck(n,ok,x=''): print('PASS' if ok else 'FAIL',n,x if not ok else '')
 try:
  with sync_playwright() as p:
-  b=p.chromium.launch();g=b.new_context(viewport={'width':1180,'height':700},service_workers='block').new_page();g.set_default_timeout(8000);g.on('pageerror',lambda e:print('ERR',str(e)[:300]) if 'sandboxed' not in str(e) else None);g.goto('http://localhost:8420/');g.wait_for_timeout(1500);E=g.evaluate
+  b=p.chromium.launch();g=b.new_context(viewport={'width':1180,'height':700},service_workers='block').new_page();g.set_default_timeout(8000);g.on('pageerror',lambda e:print('ERR',str(e)[:300]) if 'sandboxed' not in str(e) else None);g.goto('http://localhost:8420/');g.wait_for_timeout(1500);samples(g);E=g.evaluate
   at="(()=>{const d=$('deck'),m=d.scrollLeft+d.clientWidth/2,C=[...d.children];return C.reduce((a,c,i)=>Math.abs(c.offsetLeft+c.offsetWidth/2-m)<Math.abs(C[a].offsetLeft+C[a].offsetWidth/2-m)?i:a,0)})()";top="$('home').scrollTop";n=E("$('deck').children.length")
   ck('enough sheets to test',n>=3,n);g.mouse.move(590,330);g.mouse.wheel(0,-100);g.wait_for_timeout(800);ck('wheel up, next sheet',[E(at),E(top)]==[1,0],[E(at),E(top)])
   g.mouse.wheel(0,100);g.wait_for_timeout(800);ck('wheel down, back one',[E(at),E(top)]==[0,0],[E(at),E(top)])

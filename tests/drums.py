@@ -2,9 +2,9 @@ from common import *
 import subprocess,time,json,re
 from playwright.sync_api import sync_playwright
 M=open('gear.py',encoding='utf8').read();MIDI=re.search(r'MIDI="""(.*?)"""',M,re.S).group(1)
-srv=subprocess.Popen([sys.executable,'-m','http.server','8314','-d',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+srv=subprocess.Popen([sys.executable,os.path.join(HERE,'server.py'),'8314',ROOT],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 def mkp(b,vw,vh,touch=False):
-  c=b.new_context(viewport={'width':vw,'height':vh},service_workers='block',has_touch=touch,device_scale_factor=2 if touch else 1);c.add_init_script(MIDI);g=c.new_page();g.set_default_timeout(8000);g.on('pageerror',lambda e:print('ERR',str(e)[:300],(e.stack or '')[:400]));g.on('console',lambda m:print('CON',m.text[:200]) if m.type=='error' and 'ERR_' not in m.text and '503' not in m.text else None);g.goto('http://localhost:8314/');g.wait_for_timeout(1500);return g
+  c=b.new_context(viewport={'width':vw,'height':vh},service_workers='block',has_touch=touch,device_scale_factor=2 if touch else 1);c.add_init_script(MIDI);g=c.new_page();g.set_default_timeout(8000);g.on('pageerror',lambda e:print('ERR',str(e)[:300],(e.stack or '')[:400]));g.on('console',lambda m:print('CON',m.text[:200]) if m.type=='error' and 'ERR_' not in m.text and '503' not in m.text else None);g.goto('http://localhost:8314/');g.wait_for_timeout(1500);samples(g);return g
 try:
  with sync_playwright() as p:
   b=p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']);g=mkp(b,1280,900);E=g.evaluate

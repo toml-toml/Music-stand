@@ -34,7 +34,7 @@ const Tempo = (() => {
   }
 
   const since = ls.get('tlib') || (ls.set('tlib', Date.now()), Date.now()); // songs that came up empty before this bigger library was added get another try
-  let busy = false, again = false; const need = s => s && !(+s.tempo > 0) && !s.id.startsWith('st-') && s.kind !== 'score' && Art.real(s.artist) && s.title && (!s.bt || s.bt < since || Date.now() - s.bt > 30 * DAY), on = () => !hosted && navigator.onLine !== false && ls.get('tempo', true);
+  let busy = false, again = false; const need = s => s && !(+s.tempo > 0) && s.kind !== 'score' && Art.real(s.artist) && s.title && (!s.bt || s.bt < since || Date.now() - s.bt > 30 * DAY), on = () => !hosted && navigator.onLine !== false && ls.get('tempo', true);
   async function sweep() {
     if (busy) { again = true; return; } if (!on()) return; busy = true; again = false; let late = false;
     for (const q of Store.turns(need)) { if (!on()) break; const s = Store.get(q.id); if (!need(s)) continue; let b = null; try { b = await find(s); } catch { late = true; continue; }
