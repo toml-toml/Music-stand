@@ -12,8 +12,8 @@ const Drums = (() => {
   const setStep = (s, i, v) => { (beat().h[s] ||= Array(N).fill(0))[i] = v; if (!beat().h[s].some(Boolean)) delete beat().h[s]; keep(); };
 
   // ---- Sound: recorded drums, or an electronic kit worked out from scratch
-  const bank = [{}, {}]; let bus = null, ohs = [], loading = null;
-  function load() { const ac = Snd.audio(); if (!bus) { bus = ac.createGain(); bus.gain.value = .95; bus.connect(Snd.out); } return loading ||= Snd.script('kit.js').then(() => Promise.all(Object.entries(window.KIT).map(async ([k, L]) => { bank[0][k] = await Promise.all(L.map(b => new Promise((ok, no) => ac.decodeAudioData(Snd.bytes(b).buffer, ok, no)).then(trim))); }))).then(() => { bank[0].mid = bank[0].low.map(x => [x[0], x[1], 1.22]); }).catch(e => { loading = null; console.error(e); }); }
+  const bank = [{}, {}]; let bus = null, hbus = null, ohs = [], loading = null;
+  function load() { const ac = Snd.audio(); if (!bus) { bus = ac.createGain(); bus.gain.value = .95; bus.connect(Snd.out); hbus = ac.createGain(); hbus.gain.value = .95; hbus.connect(Snd.live); } return loading ||= Snd.script('kit.js').then(() => Promise.all(Object.entries(window.KIT).map(async ([k, L]) => { bank[0][k] = await Promise.all(L.map(b => new Promise((ok, no) => ac.decodeAudioData(Snd.bytes(b).buffer, ok, no)).then(trim))); }))).then(() => { bank[0].mid = bank[0].low.map(x => [x[0], x[1], 1.22]); const L = Object.keys(LVL), go = () => { const k = L.shift(); if (!k) return; bank[1][k] ||= synth(k); setTimeout(go, 8); }; go(); }).catch(e => { loading = null; console.error(e); }); }
   function trim(b) { const d = b.getChannelData(0); let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++; return [b, Math.max(0, i / b.sampleRate - .001), 1]; } // compressed audio starts with a little silence, which would feel late
   function synth(k) {
     const ac = Snd.ac, R = ac.sampleRate, E = Math.exp, S = Math.sin, T = 2 * Math.PI, len = { kick: .7, open: .5, crash: 1.8, ride: 1.1, bell: .9, low: .6, mid: .5, high: .45 }[k] || .32, m = Math.floor(R * len), b = ac.createBuffer(1, m, R), d = b.getChannelData(0); let ph = 0, seed = 7, l1 = 0, l2 = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1, metal = t => [3.17, 4.93, 5.41, 6.78, 7.99, 8.4].reduce((s, f) => s + (S(T * f * 1000 * t) > 0 ? 1 : -1), 0) / 6, hp = x => { const y = x - l1; l1 = x; const z = y - l2; l2 = y; return z; };
@@ -32,16 +32,16 @@ const Drums = (() => {
   }
   const LVL = { kick: 1, snare: .9, clap: .62, rim: .55, closed: .4, open: .42, shaker: .38, tamb: .32, crash: .55, ride: .4, bell: .42, cowbell: .4, conga: .7, low: .85, mid: .8, high: .8 };
   function hit(k, v = 100, when = 0) { // v is 1 to 127, like a real pad
-    load(); const ac = Snd.ac, K = beat().kit && !les ? 1 : 0, L = (K ? null : bank[0][k]) || (bank[1][k] ||= synth(k)), x = v / 127, [b, o, r] = L[Math.min(L.length - 1, Math.floor(x * L.length))], s = ac.createBufferSource(), g = ac.createGain(), t = Math.max(ac.currentTime, when); s.buffer = b; s.playbackRate.value = r; g.gain.value = LVL[k] * (.12 + .88 * x ** 1.35); s.connect(g).connect(bus); s.start(t, o);
+    load(); const ac = Snd.ac, K = beat().kit && !les ? 1 : 0, L = (K ? null : bank[0][k]) || (bank[1][k] ||= synth(k)), x = v / 127, [b, o, r] = L[Math.min(L.length - 1, Math.floor(x * L.length))], s = ac.createBufferSource(), g = ac.createGain(), t = Math.max(ac.currentTime, when); s.buffer = b; s.playbackRate.value = r; g.gain.value = LVL[k] * (.12 + .88 * x ** 1.35); s.connect(g).connect(when ? bus : hbus); s.start(t, o);
     if (k === 'closed' || k === 'open') { ohs.forEach(([q, h]) => { h.gain.setTargetAtTime(0, t, .012); q.stop(t + .1); }); ohs = k === 'open' ? [[s, g]] : []; }
   }
 
   // ---- Time. The app's metronome drives this, so one tempo rules everything and the looper can follow it.
   let going = false, step = 0, bt = 0, marks = [], queue = [], pos = -1, rec = false, count = 0, lit = new Set(), skip = new Set(), les = null; const playing = () => going;
   const lag = () => Snd.ac.outputLatency || Snd.ac.baseLatency || 0;
-  function start(o = {}) { const ac = Snd.audio(); load(); going = true; step = 0; pos = -1; queue = []; marks = []; skip.clear(); lit.clear(); count = o.count || 0; bt = Loops.align(ac.currentTime + .12); metro(true, true); cancelAnimationFrame(start.r); start.r = requestAnimationFrame(draw); show(); }
+  function start(o = {}) { const ac = Snd.audio(); load(); going = true; step = 0; pos = -1; queue = []; marks = []; skip.clear(); lit.clear(); count = o.count || 0; bt = Loops.align(ac.currentTime + .06); metro(true, true); cancelAnimationFrame(start.r); start.r = requestAnimationFrame(draw); show(); }
   function halt() { if (!going) return; going = false; rec = false; pos = -1; lit.clear(); if (les) les.say = ''; Gear.LP.paint(); show(); }
-  function cue() { if (pick !== '' && !going) { going = true; n2 = +pick; step = 0; queue = []; marks = []; count = 0; bt = Loops.align(Snd.audio().currentTime + .12); load(); cancelAnimationFrame(start.r); start.r = requestAnimationFrame(draw); } } let n2 = null; // the metronome button plays the chosen beat instead of a click
+  function cue() { if (pick !== '' && !going) { going = true; n2 = +pick; step = 0; queue = []; marks = []; count = 0; bt = Loops.align(Snd.audio().currentTime + .06); load(); cancelAnimationFrame(start.r); start.r = requestAnimationFrame(draw); } } let n2 = null; // the metronome button plays the chosen beat instead of a click
   function sched() {
     const ac = Snd.ac, F = FEEL[les ? 'Straight' : now().feel]; if (bt < ac.currentTime - .6) bt = ac.currentTime + .05;
     while (true) { const d = 60 / bpm / 4, q = step % 4, t = bt + F[q] * d; if (t > ac.currentTime + .14) break; if (!q) { marks.push([bt, step, d]); if (marks.length > 6) marks.shift(); }
@@ -54,7 +54,7 @@ const Drums = (() => {
   // Which step was meant? The nearest one to when it was heard, looking at the beats around now.
   function near(t) { let best = null; for (const [b, s, d] of [...marks, ...(marks.length ? [[marks[marks.length - 1][0] + marks[marks.length - 1][2] * 4, marks[marks.length - 1][1] + 4, marks[marks.length - 1][2]]] : [])]) FEEL[les ? 'Straight' : beat().feel].forEach((o, i) => { const e = t - b - o * d; if (!best || Math.abs(e) < Math.abs(best[1])) best = [s + i, e]; }); return best; }
   function strike(k, v, late = 0) { // a pad was hit by hand
-    hit(k, v); const t = Snd.ac.currentTime - lag() - late; if (les) return lesHit(k, t); Loops.note('d', k, v, late); const was = sel; sel = k; if (rec && going && !count) { const s = near(t); if (s && s[0] >= 0) { setStep(k, s[0] % N, Math.max(1, Math.min(127, Math.round(v)))); if (s[0] >= step) skip.add(k + s[0]); lanes(); } } else if (sel !== was) lanes();
+    hit(k, v); const t = Snd.ac.currentTime - lag() - late; if (les) return lesHit(k, t); Loops.note('d', k, v, late); const was = sel; sel = k; if (rec && going && !count) { const s = near(t); if (s && s[0] >= 0) { setStep(k, s[0] % N, Math.max(1, Math.min(127, Math.round(v)))); if (s[0] >= step) skip.add(k + s[0]); nextFrame(lanes); } } else if (sel !== was) nextFrame(lanes);
   }
   function record() { if (rec) { rec = false; show(); return; } les = null; mark(); rec = true; if (!going || n2 != null) { n2 = null; start({ count: 4 }); } else show(); }
   function heard() { $('dbt').textContent = bpm; if (!les && n2 == null && beat().bpm !== bpm) { beat().bpm = bpm; keep(); } }
@@ -84,7 +84,7 @@ const Drums = (() => {
   }
   function press(r, c, v, late) {
     if (r === 8) { if (c === 0) toggle(); else if (c === 1) record(); else if (c === 2) undo(); else if (c === 3) wipe(); else if (c === 4 || c === 5) tempo(c === 4 ? -2 : 2); else if (c === 6 && vis === 'learn') lesson(les ? (les.i + 1) % LESSONS.length : 0); return; }
-    if (c === 8) { if (!les) choose(7 - r); return; } if (r < 4) return strike(at(r, c), v, late); if (les) return; const i = (7 - r) * 8 + c; n2 = null; mark(); const on = beat().h[sel]?.[i]; setStep(sel, i, on ? 0 : Math.max(40, Math.round(v))); if (!on && !going) hit(sel, v); lanes(); side();
+    if (c === 8) { if (!les) choose(7 - r); return; } if (r < 4) return strike(at(r, c), v, late); if (les) return; const i = (7 - r) * 8 + c; const on = beat().h[sel]?.[i]; if (!on && !going) hit(sel, v); n2 = null; mark(); setStep(sel, i, on ? 0 : Math.max(40, Math.round(v))); nextFrame(lanes); nextFrame(side);
   }
   function tempo(d) { setBpm(bpm + d); }
 

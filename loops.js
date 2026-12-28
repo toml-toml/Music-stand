@@ -76,7 +76,7 @@ const Loops = (() => {
   }
   function show() { if ($('lpn')) $('lpn').querySelectorAll('[data-v]').forEach(b => { const o = +b.dataset.v === bars; b.classList.toggle('on', o); if (b.hasAttribute('aria-selected')) b.setAttribute('aria-selected', o); if (b.hasAttribute('aria-pressed')) b.setAttribute('aria-pressed', o); }); }
   function dress() { const B = $('lpb'); if (!B) return; const p = anyOn() && Snd.ac ? pos(Snd.ac.currentTime - lag()) : 0; [...B.children].forEach((b, i) => { const s = state(i); if (b.dataset.s !== s) { b.dataset.s = s; b.setAttribute('aria-label', `Loop ${i + 1}, ${{ rec: 'recording', arm: 'ready to record', on: 'playing', off: 'stopped', '': 'empty' }[s]}`); } b.style.setProperty('--p', s === 'on' ? wrap(p - S[i].off, S[i].len) / S[i].len : 0); }); $('lpa').textContent = anyOn() ? 'Stop All' : 'Play All'; $('lpa').disabled = !full(); $('lpu').disabled = !past.length && !R; }
-  const paint = () => { dress(); Gear.LP.paint(); };
+  const paint = () => { nextFrame(dress); Gear.LP.paint(); };
   addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   return { note, press, low, all, undo, clear, wipe, length, align, side, bottom, html, wire, load, finish, get list() { return S; }, get rec() { return R; }, get on() { return anyOn(); }, get grid() { return [O, spb, P]; } };
 })();

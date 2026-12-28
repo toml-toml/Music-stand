@@ -39,7 +39,7 @@ function theoryPage() {
   const again = () => { const y = $('home').scrollTop; theoryPage(); $('home').scrollTop = y; }, drawFam = n => { $('fq').innerHTML = Mu.FAMILIES.find(x => x[0] === n)[2].map(x => `<button data-q="${x[0]}" class="${x[0] === tc.q ? 'on' : ''}"><b>${esc(Mu.rootName(tc.r, minorQ(x[0])) + x[0])}</b><span>${x[1]}</span></button>`).join(''); }; drawFam(fam[0]);
   onSeg('fm', drawFam); $('fq').onclick = e => { const b = e.target.closest('button'); if (b) { tc.q = b.dataset.q; again(); hear(); } }; $('hear').onclick = hear; if ($('kin')) $('kin').onclick = e => { const b = e.target.closest('button'); if (b) { tc = { r: +b.dataset.k, q: '' }; again(); hear(); } };
   $('view').querySelector('.wheel').onclick = e => { const p = e.target.closest('path'); if (!p) return; const m = p.dataset.m === 'm'; tc.r = +p.dataset.root; if (m !== minorQ(tc.q)) tc.q = m ? 'm' : ''; again(); hear(); };
-  const low = () => { if (G) { $('nk').innerHTML = neck(T); $('nk').onclick = e => { const g = e.target.closest('[data-n]'); if (g) Snd.play(+g.dataset.n, 'g'); }; } else { const m = {}, l = { none: 1 }; for (let k = 48; k <= 84; k++) { const t = T.find(t => t.pc === k % 12); if (t) { m[k] = t.role; l[k] = dots === 'lab' ? t.lab : t.note; } } kb($('nk'), { lo: 48, hi: 84, h: 150, marks: m, labels: l }); } ways(sym, T, c, G); };
+  const low = () => { if (G) { $('nk').innerHTML = neck(T); $('nk').onclick = e => { const g = e.target.closest('[data-n]'); if (g) Snd.play(+g.dataset.n, 'g', 0, .6, 0, true); }; } else { const m = {}, l = { none: 1 }; for (let k = 48; k <= 84; k++) { const t = T.find(t => t.pc === k % 12); if (t) { m[k] = t.role; l[k] = dots === 'lab' ? t.lab : t.note; } } kb($('nk'), { lo: 48, hi: 84, h: 150, marks: m, labels: l }); } ways(sym, T, c, G); };
   low(); onSeg('dt', v => { dots = v; ls.set('dots', v); low(); });
 }
 function hear() { const s = symOf(); if (sec === 'g') { const v = Mu.shapes(s)[0]; if (v) Snd.strum(v.fr); } else { const c = Mu.parse(s); c.iv.forEach(i => Snd.play(48 + c.root + i, 'p', 0, .4)); } }
@@ -81,7 +81,7 @@ function findPage() {
   const G = sec === 'g'; $('view').onclick = null;
   $('view').innerHTML = `<div class="hd chd idh"><div class="bw"></div><div id="idb"></div><div class="chi"><div class="cht" id="idt"></div></div></div><div class="sh idk"><h2>${G ? 'Your Hand' : 'Your Notes'}</h2><button class="txt" id="clr">Clear</button></div><div class="page"><div class="neck" id="ins"></div></div><div id="alt"></div><div id="nxt"></div>`;
   $('clr').onclick = () => { G ? held.g.fill(-1) : held.p = []; changed(); };
-  $('ins').onclick = e => { const t = e.target.closest('[data-s],[data-k]'); if (!t) return; if (G) { const i = +t.dataset.s, f = +t.dataset.f; held.g[i] = held.g[i] === f ? -1 : f; if (held.g[i] >= 0) Snd.play(Mu.TUNING[i] + f, 'g'); } else { const k = +t.dataset.k, a = held.p.indexOf(k); a < 0 ? held.p.push(k) : held.p.splice(a, 1); if (a < 0) Snd.play(k, 'p', 0, .5); } changed(); };
+  $('ins').onclick = e => { const t = e.target.closest('[data-s],[data-k]'); if (!t) return; if (G) { const i = +t.dataset.s, f = +t.dataset.f; held.g[i] = held.g[i] === f ? -1 : f; if (held.g[i] >= 0) Snd.play(Mu.TUNING[i] + f, 'g', 0, .6, 0, true); } else { const k = +t.dataset.k, a = held.p.indexOf(k); a < 0 ? held.p.push(k) : held.p.splice(a, 1); if (a < 0) Snd.play(k, 'p', 0, .5); } changed(); };
   const changed = () => { sel = 0; path = []; home2 = null; ls.set('held', held); draw(); }; draw();
 }
 function draw() {
@@ -135,7 +135,7 @@ function moves(sym, K) {
   if (/sus/.test(c.q)) { const s = sym.match(/^[A-G][#b]?/)[0] + (/7|9/.test(c.q) ? '7' : ''), two = /sus2/.test(c.q), B = Mu.tones(s); o.unshift({ sym: s, num: K.num, why: `Let it resolve: ${A[1].note} ${two ? 'rises' : 'drops'} to ${B[1].note}, the 3rd.`, sh: B.filter(t => P.has(t.pc)).map(t => t.note) }); }
   return o;
 }
-const ring = (sym, t) => { if (sec === 'g') { const v = Mu.shapes(sym)[0]; if (v) Snd.strum(v.fr, t, 1.1); } else { const c = Mu.parse(sym); Mu.voicing(c, 0).concat(36 + c.root).forEach(m => Snd.play(m, 'p', t, .4, 1.1)); } };
+const shape1 = {}, ring = (sym, t, hand) => { if (sec === 'g') { const v = shape1[sym] ||= Mu.shapes(sym)[0]; if (v) Snd.strum(v.fr, t, 1.1, hand); } else { const c = Mu.parse(sym); Mu.voicing(c, 0).concat(36 + c.root).forEach(m => Snd.play(m, 'p', t, .4, 1.1, hand)); } };
 const kname = K => Mu.rootName(K.k, K.m === 'm') + (K.m === 'm' ? 'm' : ''), khue = K => Art.HUE(FIFTHS.indexOf(Mu.mod(K.k + (K.m === 'm' ? 3 : 0)))), shue = s => { const c = Mu.parse(s); return Art.HUE(FIFTHS.indexOf(Mu.mod(c.root + (minorQ(c.q) ? 3 : 0)))); };
 const kfull = K => Mu.rootName(K.k, K.m === 'm') + (K.m === 'm' ? ' minor' : ' major');
 function back2(sym, H, K) { // after a borrowed chord: the moves that bring it back to the key it left

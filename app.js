@@ -54,7 +54,7 @@ function kb(el, { lo, hi, h = 170, marks = {}, labels = {}, on, off, quietKeys }
   el.classList.add('kb'); el.style.height = h + 'px';
   el.innerHTML = wh.map(m => `<div class="kw ${marks[m] || ''}" data-k="${m}">${labels[m] ?? (m % 12 === 0 && !labels.none ? 'C' + (m / 12 - 1) : '')}</div>`).join('') + wh.map((m, i) => !isW(m + 1) && m + 1 <= hi ? `<div class="kk ${marks[m + 1] || ''}" data-k="${m + 1}" style="left:${(i + 1) * w - w * .3}%;width:${w * .6}%">${labels[m + 1] ?? ''}</div>` : '').join('');
   const held = new Map(), at = e => { const t = document.elementFromPoint(e.clientX, e.clientY); return t && el.contains(t) ? t.closest('[data-k]') : null; }, keys = () => [...held.values()].filter(Boolean).map(k => +k.dataset.k);
-  const down = (id, k) => { held.set(id, k); if (k) { k.classList.add('dn'); if (!quietKeys) Snd.play(+k.dataset.k); on && on(+k.dataset.k, k, keys()); } }, up = id => { const k = held.get(id); held.delete(id); if (k) { k.classList.remove('dn'); off && off(keys()); } };
+  const down = (id, k) => { held.set(id, k); if (k) { if (!quietKeys) Snd.play(+k.dataset.k, 'p', 0, .6, 0, true); k.classList.add('dn'); on && on(+k.dataset.k, k, keys()); } }, up = id => { const k = held.get(id); held.delete(id); if (k) { k.classList.remove('dn'); off && off(keys()); } };
   el.onpointerdown = e => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} down(e.pointerId, at(e)); };
   el.onpointermove = e => { if (!held.has(e.pointerId)) return; const k = at(e); if (k !== held.get(e.pointerId)) { up(e.pointerId); down(e.pointerId, k); } };
   el.onpointerup = el.onpointercancel = e => up(e.pointerId);
