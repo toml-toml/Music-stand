@@ -70,6 +70,10 @@ try:
   def other():
    r=dict(T[C[G['ref']][0]]);r['songs/srace.json']=blob(json.dumps({'id':'srace','sec':'g','title':'Raced','kind':'chords','body':'E','updated':int(time.time()*1000)}).encode());G['ref']=commit(mk(r),[G['ref']],'other')
   G['race']=other;pc.evaluate("Store.save({...Store.get('spc5'),title:'Same moment'})");sy(pc);pc.wait_for_timeout(2500);sy(pad);print('collision',[g.evaluate("[Store.get('spc5').title,Store.get('srace')?.title]") for g in (pc,pad)])
+  # lesson progress from two devices adds up, even when the one that is behind saved last
+  pc.evaluate("prog={rh:12,keys:4};saveProg()");pad.evaluate("prog={rh:3,treble:5};saveProg()")
+  for g in (pc,pad,pc,ph,pad):sy(g)
+  L=[g.evaluate("[prog.keys,prog.rh,prog.treble]") for g in (pc,pad,ph)];print('PASS' if L==[[4,12,5]]*3 else 'FAIL','lesson progress adds up',L)
   G['key']='rotated';sy(pad);print('expired key:',pad.inner_text('#toast'),'| songs kept',len(pad.evaluate(mine)));G['key']='github_pat_good0123456789';sy(pad);print('recovers:',pad.evaluate('Cloud.status()'))
   G['key']='github_pat_good0123456789';k=json.dumps({x:B[x].decode('latin1') for x in B});print('key in repo:', 'github_pat' in ''.join(m[2] for m in C.values()) or 'ckey' in k)
   pc.evaluate("Store.save({...Store.get('spc6'),artist:'Nobody',art:{none:Date.now()}})");sy(pc);n0=len(C)

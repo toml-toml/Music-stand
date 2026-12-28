@@ -1,12 +1,12 @@
 document.body.classList.toggle('plain', !ls.get('glass', true)); document.body.classList.toggle('dsm', ls.get('dsm', true));
 // Start up, and keep the offline copy fresh.
 setBpm(bpm); home();
-(Store.ready = Store.boot()).then(() => { refresh(); welcome(); setTimeout(Clip.mend, 900); return Art.boot(); }).then(() => { dispatchEvent(new Event('artwork')); setTimeout(Art.sweep, 1500); setTimeout(Tempo.sweep, 6000); Cloud.start(); Gear.start(); setTimeout(prep, 400); });
+(Store.ready = Store.boot()).then(() => { loadProg(true); refresh(); welcome(); setTimeout(Clip.mend, 900); return Art.boot(); }).then(() => { dispatchEvent(new Event('artwork')); setTimeout(Art.sweep, 1500); setTimeout(Tempo.sweep, 6000); Cloud.start(); Gear.start(); setTimeout(prep, 400); });
 // Work out every song's key, color and cover in short bursts while nothing else is happening, so lists open instantly
 function prep() { const L = Store.songs(); let i = 0; (function go() { const t = performance.now(); while (i < L.length && performance.now() - t < 6) { const s = L[i++]; info(s); Art.print(s); img(s, 1); } if (i < L.length) setTimeout(go, 24); })(); }
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; if (!$('home').hidden && !picking && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) home(); else if (cur?.kind === 'score') scoreView.lay?.(); });
 // Updates. The new version downloads in the background; a restart switches to it. BUILD must match the number in sw.js.
-const BUILD = 33, Update = (() => {
+const BUILD = 34, Update = (() => {
   const can = !hosted && 'serviceWorker' in navigator && location.protocol !== 'file:', U = { ready: false, can }; let reg = null, at = 0, busy = false;
   const mark = () => { U.ready = true; document.body.classList.add('upd'); if ($('s9l')) $('s9l').textContent = 'Restart to Update'; };
   const latest = async () => +(/music-stand-(\d+)/.exec(await (await fetch('sw.js?at=' + Date.now(), { cache: 'no-store' })).text())?.[1] || 0);

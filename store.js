@@ -7,8 +7,9 @@ const tx = (st, fn, mode = 'readwrite') => idb ? new Promise((ok, no) => { const
 const mem = {};
 const putFile = (id, v) => { mem[id] = v; return tx('files', s => s.put(v, id)).catch(() => {}); };
 const getLocal = id => mem[id] ? Promise.resolve(mem[id]) : tx('files', s => s.get(id), 'readonly').catch(() => null);
-// Built-in songs: the starters and Tom's list. They belong to Tom, whose own records carry no user; a friend's carry `u`.
-const BUILT = new Map([...STARTERS, ...TOMS].map(s => [s.id, s])), FILL = 'fugtodo', blank = s => s.kind === 'chords' && !(s.body || '').trim(), HOURS = 3 * 36e5;
+// Built in: only the starter pieces, shown to Tom, whose own records carry no user; a friend's carry `u` and start empty.
+// Songs saved from Ultimate Guitar have ids that start with ug. They live in the library like any other song, and wait to be filled in.
+const BUILT = new Map(STARTERS.map(s => [s.id, s])), listed = id => /^ug[p\d]/.test(id), FILL = 'fugtodo', blank = s => s.kind === 'chords' && !(s.body || '').trim(), HOURS = 3 * 36e5;
 // Every device belongs to someone: Tom, unless it was set up for a friend. Anyone else using it is a guest, and it goes back to its owner afterwards.
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch {} };
 let booted = false, O = read('ms-owner'), U = O?.id || ''; { const w = read('ms-user'); if (w && Date.now() - w.at < HOURS) U = w.id; }
@@ -16,7 +17,7 @@ let seen = Date.now(); const setUser = id => { U = id; seen = Date.now(); write(
 const friends = () => { const L = own.get('gear-users')?.list || []; return O && !L.some(u => u.id === O.id) ? [O, ...L] : L; }, setFriends = list => { const o = O && list.find(u => u.id === O.id); if (o) write('ms-owner', O = o); save({ id: 'gear-users', kind: 'gear', list }); };
 const setOwner = id => { O = friends().find(u => u.id === id) || null; write('ms-owner', O); setUser(U); };
 const song = s => !s.deleted && s.kind !== 'folder' && s.kind !== 'ink' && s.kind !== 'gear', mine = s => (s.u || '') === U;
-const songs = () => { const o = []; if (!U) for (const s of BUILT.values()) if (!own.has(s.id) && (booted || !s.src)) o.push(s); for (const s of own.values()) if (song(s) && mine(s)) o.push(s); return o; };
+const songs = () => { const o = []; if (!U) for (const s of BUILT.values()) if (!own.has(s.id)) o.push(s); for (const s of own.values()) if (song(s) && mine(s)) o.push(s); return o; };
 // Every song that passes a test, one at a time for slow lookups: ones with music in them first, then the newest. A song added halfway through is picked up next.
 function* turns(ok) { const did = new Set(); for (;;) { let b = null; for (const s of songs()) if (!did.has(s.id) && ok(s) && (!b || (blank(s) - blank(b) || addedOf(b) - addedOf(s)) < 0)) b = s; if (!b) return; did.add(b.id); yield b; } }
 const DROPPED = ['ugp23852262', 'ugp25212044']; // two unfinished tabs Tom took off his list
@@ -28,8 +29,8 @@ const queue = new Map(); let pushing = false, timer;
 function save(s, now) {
   if (!s.u && own.get(s.id)?.u) s.u = own.get(s.id).u;
   if (U && !own.has(s.id) && !BUILT.has(s.id) && s.kind !== 'gear' && s.kind !== 'ink') s.u = U;
-  const was = own.get(s.id), b = BUILT.get(s.id); // artwork or a tempo found for a built-in song nobody has touched is not an edit, so it must never beat a real one from another device
-  s.updated = b?.src && blank(s) && !s.deleted && !(was?.updated > 1e6) && ['title', 'artist', 'fav', 'capo', 'part', 'of'].every(k => s[k] === b[k]) ? (was?.updated || 0) + 1 : Date.now(); own.set(s.id, s);
+  const was = own.get(s.id); // artwork or a tempo found for a listed song nobody has touched is not an edit, so it must never beat a real one from another device
+  s.updated = was && listed(s.id) && blank(s) && !s.deleted && !was.deleted && !(was.updated > 1e6) && ['title', 'artist', 'fav', 'capo', 'part', 'of'].every(k => s[k] === was[k]) ? (was.updated || 0) + 1 : Date.now(); own.set(s.id, s);
   tx('songs', o => o.put(s, s.id)).catch(() => status(db ? '' : 'Not saving in this browser'));
   dispatchEvent(new Event('saved'));
   if (db && remoteReady) { queue.set(s.id, 1); clearTimeout(timer); timer = setTimeout(flush, now ? 0 : 1200); }
@@ -78,7 +79,7 @@ async function connect() {
 }
 
 // Which copy of a song wins between devices: the newest, except that an unfilled copy never replaces a filled one.
-const newer = (r, l) => !l || (BUILT.get(r.id)?.src && !r.deleted && !l.deleted && blank(r) !== blank(l) ? blank(l) : (r.updated || 0) > (l.updated || 0));
+const newer = (r, l) => !l || (listed(r.id) && !r.deleted && !l.deleted && blank(r) !== blank(l) ? blank(l) : (r.updated || 0) > (l.updated || 0));
 
 // For sync: take in another device's copy as is, and list or keep files without holding them all in memory.
 const merge = s => { own.set(s.id, s); window.partsStale?.(); tx('songs', o => o.put(s, s.id)).catch(() => {}); };
@@ -93,7 +94,7 @@ const addedOf = s => s.added || (/^s[0-9a-z]{13}$/.test(s.id) && parseInt(s.id.s
 // A folder is one record: a name and an ordered list of song ids, from either instrument. A song can be in several.
 // Folders made before this had no list; until one is changed, it is read from the 'folder' name (or old setlist tag) on each song.
 const folderOf = s => s.folder ?? (s.tags || []).find(t => t !== 'Starters') ?? '';
-const toFill = () => ({ id: FILL, kind: 'folder', title: 'To Fill In', updated: 0, ids: TOMS.filter(s => { const x = get(s.id); return x && blank(x); }).map(s => s.id) }); // built in too, until it is first changed
+const toFill = () => ({ id: FILL, kind: 'folder', title: 'To Fill In', updated: 0, ids: songs().filter(s => listed(s.id) && blank(s)).sort((a, b) => byName(a.artist || '', b.artist || '') || byName(a.title || '', b.title || '')).map(s => s.id) }); // worked out from the library, until it is first changed
 const recs = f => [...own.values(), ...(!U && booted && !own.has(FILL) ? [toFill()].filter(r => r.ids.length) : [])].filter(s => s.kind === 'folder' && !s.deleted && mine(s) && (f == null || s.title === f)).sort((a, b) => !!b.ids - !!a.ids || b.updated - a.updated);
 const byName = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
 const folders = () => [...new Set([...recs().map(r => r.title), ...songs().map(folderOf)])].filter(Boolean).sort(byName);
@@ -106,10 +107,8 @@ const addFolder = f => { if (!folders().includes(f)) setIds(f, []); };
 const drop = f => { recs(f).forEach(r => save({ ...r, deleted: true })); songs().filter(s => folderOf(s) === f).forEach(s => save({ ...s, folder: '' })); };
 function renameFolder(a, b) { const ids = idsOf(a); drop(a); setIds(b, [...idsOf(b), ...ids]); }
 function deleteFolder(f) { const ids = idsOf(f); drop(f); return () => setIds(f, ids); }
-// Songs brought in from a file before parts existed: tie them together once
-function group() { try { if (localStorage.getItem('ms-grouped')) return; localStorage.setItem('ms-grouped', '1'); } catch { return; } for (const s of TOMS) { const o = own.get(s.id); if (s.part && o && !o.deleted && !o.part && !o.of) save({ ...o, part: s.part, ...(s.of ? { of: s.of } : {}) }); } }
 const putImg = (k, v) => tx('files', s => s.put(v, 'img:' + k)).catch(() => {});
 const imgs = () => idb ? new Promise(ok => { const o = [], q = idb.transaction('files').objectStore('files').openCursor(IDBKeyRange.bound('img:', 'img:\uffff')); q.onsuccess = () => { const c = q.result; if (!c) return ok(o); o.push([c.key.slice(4), c.value]); c.continue(); }; q.onerror = () => ok(o); }) : Promise.resolve([]);
 Object.assign(window, { Store: { DROPPED, turns, merge, newer, friends, setFriends, songsOf, dropFriend, get user() { return U; }, set user(id) { setUser(id); }, get owner() { return O?.id || ''; }, setOwner, lapsed: () => U !== (O?.id || '') && Date.now() - seen > HOURS, fileIds, keepFile, putImg, imgs, addedOf, folders, inFolder, addTo, takeOut, order, addFolder, renameFolder, deleteFolder, own, get state() { return state; }, songs, get, save, fileFor, putFile, getLocal, secOf, typeOf, PART,
-  ready: null, async boot() { idb = await open; if (idb) try { (await tx('songs', o => o.getAll(), 'readonly')).forEach(s => own.has(s.id) || own.set(s.id, s)); } catch {} booted = true; if (U && !friends().some(u => u.id === U)) setUser(O?.id || ''); for (const id of DROPPED) { const o = own.get(id); if (o && !o.deleted && blank(o)) save({ ...o, deleted: true }); } group(); window.partsStale?.(); connect(); } } });
+  ready: null, async boot() { idb = await open; if (idb) try { (await tx('songs', o => o.getAll(), 'readonly')).forEach(s => own.has(s.id) || own.set(s.id, s)); } catch {} booted = true; if (U && !friends().some(u => u.id === U)) setUser(O?.id || ''); for (const id of DROPPED) { const o = own.get(id); if (o && !o.deleted && blank(o)) save({ ...o, deleted: true }); } window.partsStale?.(); connect(); } } });
 }

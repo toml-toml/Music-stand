@@ -1,18 +1,13 @@
 // Learning to read music, keyboard and scales, tuner.
-const nat = (a, b) => { const o = []; for (let m = a; m <= b; m++) if (isW(m)) o.push({ m }); return o; };
-const LESSONS = [
-  { id: 'keys', t: 'The Keys', d: 'Find C D E F G A B', clef: 'none', q: nat(60, 71), lo: 60, hi: 83, x: 'C is the white key just left of each pair of black keys. The white keys go up C D E F G A B, then repeat.' },
-  { id: 'rh', t: 'Right Hand Position', d: 'Treble staff, C to G', clef: 'treble', q: nat(60, 67), lo: 60, hi: 72, x: 'The note on its own line below the staff is middle C. Right thumb on middle C, one finger per white key.' },
-  { id: 'treble', t: 'Treble Staff', d: 'Lines E G B D F, spaces F A C E', clef: 'treble', q: nat(60, 79), lo: 60, hi: 84, x: 'Lines from the bottom: E G B D F. Spaces: F A C E.' },
-  { id: 'lh', t: 'Left Hand Position', d: 'Bass staff, C to G', clef: 'bass', q: nat(48, 55), lo: 48, hi: 60, x: 'Little finger on the C below middle C, one finger per white key.' },
-  { id: 'bass', t: 'Bass Staff', d: 'Lines G B D F A, spaces A C E G', clef: 'bass', q: nat(41, 60), lo: 41, hi: 60, x: 'Lines from the bottom: G B D F A. Spaces: A C E G. Middle C sits one line above.' },
-  { id: 'grand', t: 'Grand Staff', d: 'Treble and bass together', clef: 'grand', q: nat(43, 77), lo: 43, hi: 77, x: 'The top staff is usually the right hand, the bottom staff the left. Middle C sits between them.' },
-  { id: 'acc', t: 'Sharps and Flats', d: 'Black keys', clef: 'treble', q: [61, 63, 66, 68, 70, 73, 75].flatMap(m => [{ m, s: 1 }, { m, f: 1 }]).concat(nat(60, 74)), lo: 60, hi: 76, x: '♯ is the next key up. ♭ is the next key down. C♯ and D♭ are the same key.' },
-  { id: 'beat', t: 'Note Lengths', d: 'Whole, half, quarter, eighth', clef: 'beat', x: 'A dot adds half the note’s length again.' }
-];
-const GOAL = 12; let prog = ls.get('prog', {}), nextL = () => LESSONS.find(l => (prog[l.id] || 0) < GOAL);
+const GOAL = 12; let prog = {}, progFor = null, progReady = false;
+// Progress is one record in the library, so it is backed up and synced. Each lesson keeps the furthest anyone got on any device.
+const furthest = (a, b) => { const o = { ...a }; for (const k in b) o[k] = Math.max(o[k] || 0, b[k]); return o; }, ahead = (a, b) => Object.keys(a).some(k => a[k] > (b?.[k] || 0));
+function saveProg() { const u = Store.user; ls.set('prog' + (u ? '-' + u : ''), prog); if (progReady && ahead(prog, Store.own.get(progFor)?.prog)) Store.save({ id: progFor, kind: 'gear', prog: { ...prog } }); }
+function loadProg(ready) { if (ready === true) progReady = true; const u = Store.user, id = 'gear-learn' + (u ? '-' + u : ''); if (id !== progFor) { progFor = id; prog = ls.get('prog' + (u ? '-' + u : ''), {}); } prog = furthest(prog, Store.own.get(id)?.prog); saveProg(); }
+addEventListener('library', () => loadProg());
+const nextL = () => { loadProg(); return LESSONS.find(l => (prog[l.id] || 0) < GOAL); };
 function learnPage() {
-  
+  loadProg();
   $('view').innerHTML = `<h1>Learn to Read</h1><div class="list">${LESSONS.map((l, i) => { const n = Math.min(GOAL, prog[l.id] || 0); return `<button class="r" data-l="${i}"><span class="pie" style="--p:${n / GOAL * 100}%">${n >= GOAL ? ic('check', 17) : ''}</span><span class="grow">${l.t}<br><span class="mute sm">${l.d}</span></span>${ic('chev', 16)}</button>`; }).join('')}</div><div class="list"><button class="r" data-l="mix"><span class="grow">Mixed Practice</span>${ic('chev', 16)}</button></div>`;
   $('view').onclick = e => { const l = e.target.closest('[data-l]'); if (l && tabOf.p === 'learn' && sec === 'p') lesson(l.dataset.l === 'mix' ? null : LESSONS[+l.dataset.l]); };
 }
@@ -39,7 +34,7 @@ async function lesson(L) {
     const c = q.clef || L.clef; if (c === 'none') { $('ls').innerHTML = `<div class="ask">${Mu.name(q.m)}</div>`; say('Find this key'); } else { $('ls').innerHTML = staffSvg(c, q); say(''); }
     if (mix) { const lo = c === 'treble' ? 60 : 41, hi = c === 'treble' ? 84 : c === 'bass' ? 60 : 79; if (KBD !== lo + '-' + hi) { KBD = lo + '-' + hi; kb($('lk'), { lo, hi, h: Math.min(200, innerHeight * .24), labels: { none: 1 }, on: hit }); } }
   };
-  const right = t => { busy = true; got++; if (L) { prog[L.id] = Math.max(prog[L.id] || 0, Math.min(GOAL, got)); ls.set('prog', prog); } $('lb').style.width = Math.min(100, got / GOAL * 100) + '%'; say(t, 'good');
+  const right = t => { busy = true; got++; if (L) { prog[L.id] = Math.max(prog[L.id] || 0, Math.min(GOAL, got)); saveProg(); } $('lb').style.width = Math.min(100, got / GOAL * 100) + '%'; say(t, 'good');
     if (L && got === GOAL) { lesson.t = setTimeout(() => { const n = LESSONS[LESSONS.indexOf(L) + 1]; $('ls').innerHTML = `<div style="text-align:center"><h1 style="margin-bottom:18px">Complete</h1><div class="row" style="justify-content:center"><button class="sec" id="lr">Repeat</button><button class="cta" id="ln">${n ? 'Next: ' + n.t : 'Done'}</button></div></div>`; say(''); $('lr').onclick = next; $('ln').onclick = () => { Snd.unlisten(); n ? lesson(n) : home('learn'); }; }, 700); } else lesson.t = setTimeout(next, 650); };
   const spell = o => o.s ? Mu.name(o.m - 1) + '♯' : o.f ? Mu.name(o.m + 1) + '♭' : Mu.name(o.m);
   function hit(m, el, _, mic) {

@@ -20,7 +20,8 @@ const Cloud = (() => {
     if (head === S.head) return 0;
     const base = (await api('/git/commits/' + head)).tree.sha, T = (await api(`/git/trees/${base}?recursive=1`)).tree, files = {}, L = []; let n = 0;
     for (const t of T) { const m = /^(songs|files)\/([\w-]+)(\.json)?$/.exec(t.path); if (!m || t.type !== 'blob') continue; if (m[1] === 'files') files[m[2]] = t.sha; else if (S.seen[m[2]] !== t.sha) L.push([m[2], t.sha]); }
-    await pool(L, 6, async ([id, v]) => { let r; try { r = JSON.parse(await (await api('/git/blobs/' + v, { raw: true })).text()); } catch (e) { if (e instanceof Err) throw e; return; } if (!r || r.id !== id) return; const l = Store.own.get(id); if (Store.newer(r, l)) { Store.merge(r); if (cur?.id === id && !r.deleted) cur = r; S.done[id] = r.updated; n++; } else if (r.updated === l.updated) S.done[id] = r.updated; S.seen[id] = v; if (L.length > 8) say(`Getting ${L.length} songs`); });
+    await pool(L, 6, async ([id, v]) => { let r; try { r = JSON.parse(await (await api('/git/blobs/' + v, { raw: true })).text()); } catch (e) { if (e instanceof Err) throw e; return; } if (!r || r.id !== id) return; const l = Store.own.get(id); if (r.prog && l?.prog) { if (ahead(l.prog, r.prog)) Store.save({ ...l, prog: furthest(l.prog, r.prog) }); else { Store.merge(r); S.done[id] = r.updated; } S.seen[id] = v; n++; return; } // lesson progress adds up instead of the newest winning
+      if (Store.newer(r, l)) { Store.merge(r); if (cur?.id === id && !r.deleted) cur = r; S.done[id] = r.updated; n++; } else if (r.updated === l.updated) S.done[id] = r.updated; S.seen[id] = v; if (L.length > 8) say(`Getting ${L.length} songs`); });
     S.head = head; S.base = base; S.files = files; keepS(); if (n) dispatchEvent(new Event('library')); return n;
   }
   async function push() { // send what this device changed, as one commit per batch

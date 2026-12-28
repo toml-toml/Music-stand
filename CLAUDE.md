@@ -8,20 +8,23 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 
 - Plain JavaScript, HTML and CSS. No build step, no packages, no framework. Files are classic scripts that share top-level names, loaded in the order in `index.html`. Check a name isn't already used before adding one.
 - Must work offline, so nothing may depend on a CDN. Online lookups (artwork, tempos) are extras that fail quietly.
+- **New piano lesson:** add a line to `lessons.js`, then run `python tests/run.py learn`. Never change an existing `id`; progress is saved under it.
 - **New file:** add it to `index.html` and to `FILES` in `sw.js`.
 
 | File | What it does |
 |---|---|
 | `app.js` | Screens, navigation, chord sheets, metronome, settings |
 | `store.js` | The library, in IndexedDB. Songs, folders, ink and gear are all records |
-| `songs.js`, `tom.js`, `users.js` | Starter songs, the owner's built-in song list, friends as separate users |
+| `songs.js`, `users.js` | Starter pieces (public domain, shown to the owner only), friends as separate users who start empty. Never build anyone's own songs into the code: they live in the private library |
 | `audio.js` | `Snd`: the audio context, sampled piano and guitar, microphone listening |
 | `gear.js` | MIDI: Launchpad (`LP`), USB piano, looper. The Gear page |
 | `loops.js`, `drums.js` | Loops, drum kit, beat maker and lessons |
 | `amp.js`, `units.js` | Fender Mustang LT editor over USB (WebHID) |
 | `score.js`, `tab.js`, `learn.js`, `theory.js`, `music.js` | Sheet music (alphaTab), tab writer, note reading, chords and theory |
+| `lessons.js` | The piano reading lessons, one line each. How to add one is explained at the top |
 | `clip.js`, `parts.js`, `scan.js`, `ink.js` | Cleaning up pasted tabs, several parts per song, paper scanner, drawing on pages |
 | `cloud.js` | Sync through a private GitHub repository. Not yet used for real |
+| `todo.js` | App To-Do, in settings: the owner's ideas, work in progress, bugs and finished things. Kept in the private library, never here |
 | `art.js`, `tempo.js` | Cover art, artist photos, tempo lookup |
 | `start.js`, `sw.js` | Starting up, updates, the offline copy |
 
@@ -48,7 +51,10 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Use only the Standalone port: the second of three, and on Windows it can be called `MIDIIN2` / `MIDIOUT2 (Launchpad Pro)`.
 - Pads are notes 11 to 88 (row, then column). Round buttons are control changes: top 91 to 98, bottom 1 to 8, left 10 to 80, right 19 to 89.
 - Light colors go out as SysEx `0B`, values 0 to 63, at most 78 lights a message.
-- Left side: eight loops. Bottom row: start or stop all, undo, hold to clear all, unused, then loop length Auto, 1, 2 or 4 bars.
+- Left side: eight loops. Bottom row: start or stop all, undo, hold to clear all, click, then loop length Auto, 1, 2 or 4 bars. Those last four count the beat (amber is beat 1) while time is running. Hold an empty loop while playing and it loops on release. `beats` (Beats per Bar) is shared by the metronome, lights and loops; the drum beats are always in 4. The left and bottom rows are drawn on screen only when a Pro is connected.
+- Snap and its strength only change what a loop plays. `ev` keeps the original timing.
+- Players hit the next "1" while closing a loop. `once` and `hush` in `loops.js` stop that doubling the first note; `tests/seam.py` covers it.
+- Beats: 0 to 6 are presets, 7 and up are the player's own. Songs store a beat by index, so never remove one from the list; empty ones are hidden and reused.
 
 ## Keep it fast
 
@@ -56,6 +62,8 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Sounds played by hand go through `Snd.live`, not `Snd.out`, whose compressor adds 6 ms.
 - Timed sounds are scheduled ahead on the audio clock, never with a bare `setTimeout`.
 - Bluetooth speakers are slow whatever the code does. The readout above the pads shows the delay.
+- Pad to sound is roughly Base + Output + Input. About 50 ms (10 + 40) on wired Windows speakers was clearly felt as lag. Before changing code, turn off Windows "Audio enhancements" and any sound software (such as Sonic Studio), then restart Chrome: it felt a little better, though Output still read 40.
+- The real fix on Windows was the driver. Realtek's only allowed 10 ms steps; switching to Microsoft's "High Definition Audio Device" in Device Manager took Base from 10 to 2.7 and Output from 40 to 8. Try this on any Windows computer that reads Base 10.
 
 ## Style
 
@@ -63,7 +71,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Everything should be obvious without instructions. Adding songs should be very easy.
 - Buttons use Title Case; sentences are short and plain. Respect light and dark, phone width, and reduced motion.
 - Don't copy other people's tabs into the app in bulk.
-- Answer briefly and lead with the result.
+- Answer briefly and lead with the result. Update this file without announcing it.
 
 ## Not tested on real hardware yet
 
