@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Music stand</title>
+<style>:root{color-scheme:light dark}body{font:600 20px -apple-system,"Segoe UI",sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;text-align:center}</style>
+<p id="m" role="status">Getting the newest version</p>
+<script>
+// For a browser stuck on old files (MIDIWeb on the iPad): downloads every file again, then opens the app. Songs and settings are not touched.
+(async () => {
+  try {
+    const t = await (await fetch('sw.js?at=' + Date.now(), { cache: 'no-store' })).text(), L = [...t.match(/FILES = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+    await Promise.all(L.map(async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); await r.arrayBuffer(); }));
+    localStorage.setItem('ms.whole', /music-stand-(\d+)/.exec(t)[1]); location.replace('./');
+  } catch { document.getElementById('m').textContent = 'That didn’t work. Check the internet, then reload this page.'; }
+})();
+</script>
+</html>

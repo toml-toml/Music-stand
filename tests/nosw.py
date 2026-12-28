@@ -15,4 +15,8 @@ try:
   g.wait_for_selector('#toast button');ck('says a new version is ready','new version' in g.inner_text('#toast'),g.inner_text('#toast'))
   got.clear();old['on']=False;g.click('#a5');ck('the button is there',g.locator('#s9').is_visible());g.click('#s9');g.wait_for_function(f'typeof BUILD!=="undefined"&&BUILD==={now}',timeout=20000);g.wait_for_timeout(800)
   ck('every file was fetched again',all(f in got for f in ('app.js','cloud.js','style.css','plays.js')),got);g.click('#a5');g.click('#s9');g.wait_for_timeout(500);ck('then up to date','up to date' in g.inner_text('#s9l'),g.inner_text('#s9l'))
+  # some files new, some old: it notices, and gets them all
+  E("ls.set('whole',1)");got.clear();g.reload();g.wait_for_selector('#toast button',timeout=15000);ck('a mix of old and new files is noticed','app.js' in got and E("ls.get('whole')")==now,E("ls.get('whole')"));g.reload();g.wait_for_timeout(1500);ck('and only once',g.locator('#toast button').count()==0 or not g.locator('#toast button').is_visible())
+  # the page for a device too old to do that
+  E("ls.set('whole',1);Store.save({id:'skeep',kind:'chords',sec:'g',title:'Keep me',body:'G C D'})");g.wait_for_timeout(300);got.clear();g.goto('http://localhost:8424/fresh.html');g.wait_for_url('http://localhost:8424/',timeout=20000);g.wait_for_timeout(1500);ck('fresh.html gets every file and opens the app, songs kept','start.js' in got and E("BUILD")==now and E("ls.get('whole')")==now and E("!!Store.get('skeep')"))
 finally: srv.terminate()
