@@ -1,0 +1,49 @@
+// Listening to an input exactly: a guitar amp or interface over USB, or any microphone. Loops, recordings and the tab writer all use this.
+// Every sample is kept with the time it arrived, so what was played can be lined up with what was heard to within a few milliseconds.
+const Rec = (() => {
+  const KEEP = 100; let st = null, node = null, src = null, ring = null, last = 0, rate = 48000, opening = null, level = 0, noise = .004, quietT = 0, tape = null; const users = new Set(), ears = new Set();
+  const WORK = `registerProcessor('ms-rec', class extends AudioWorkletProcessor { constructor() { super(); this.b = new Float32Array(1024); this.n = 0; } process(I) { const c = I[0], k = c.length; for (let i = 0; i < 128; i++) { if (!this.n) this.f = currentFrame + i; let v = 0; for (let j = 0; j < k; j++) v += c[j][i]; this.b[this.n++] = k ? v / k : 0; if (this.n === 1024) { this.port.postMessage([this.f, this.b]); this.n = 0; } } return true; } });`;
+  const nudge = () => ls.get('recnudge', 0), inLag = () => (st?.getAudioTracks()[0]?.getSettings?.().latency || .01) + nudge() / 1000;
+  const why = e => /NotAllowed|Permission|denied/i.test(e?.name + e?.message) ? 'The browser is blocking the microphone. Allow it for this site, then try again.' : /NotFound|Overconstrained/i.test(e?.name) ? 'No microphone or guitar input found. Plug it in and try again.' : /NotReadable/i.test(e?.name) ? 'Another app is using that input. Close it and try again.' : 'This browser can’t record here.';
+  const sound = (id, more = {}) => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0, ...(id ? { deviceId: { exact: id } } : {}), ...more });
+  async function stream(video) { // the chosen input, or the usual one when it isn't plugged in
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('none'); const id = ls.get('mic', ''), get = a => navigator.mediaDevices.getUserMedia({ audio: a, ...(video ? { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } } : {}) });
+    try { return await get(sound(id)); } catch (e) { if (!id || !/Overconstrained|NotFound/.test(e.name)) throw e; return get(sound('')); }
+  }
+  async function open(who) {
+    users.add(who); if (st) return; return opening ||= (async () => {
+      Snd.unlisten(); try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {} const ac = Snd.audio(); st = await stream(); rate = ac.sampleRate; ring = new Float32Array(rate * KEEP); last = 0; noise = .004; quietT = 0; src = ac.createMediaStreamSource(st);
+      if (ac.audioWorklet && window.AudioWorkletNode) { if (!open.ok) { const u = URL.createObjectURL(new Blob([WORK], { type: 'text/javascript' })); await ac.audioWorklet.addModule(u); URL.revokeObjectURL(u); open.ok = true; } node = new AudioWorkletNode(ac, 'ms-rec', { numberOfOutputs: 1 }); node.port.onmessage = e => block(e.data[0], e.data[1]); }
+      else { node = ac.createScriptProcessor(2048, 1, 1); node.onaudioprocess = e => block(Math.round((e.playbackTime - 4096 / rate) * rate), new Float32Array(e.inputBuffer.getChannelData(0))); }
+      const mute = ac.createGain(); mute.gain.value = 0; src.connect(node); node.connect(mute).connect(ac.destination); if (!users.size) shut(); // left before it was ready
+    })().catch(e => { users.delete(who); shut(); throw e; }).finally(() => { opening = null; });
+  }
+  function shut() { st?.getTracks().forEach(t => t.stop()); try { src?.disconnect(); node?.disconnect(); if (node?.port) node.port.onmessage = null; } catch {} st = node = src = ring = null; level = 0; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} }
+  function close(who) { users.delete(who); if (!users.size && !opening) shut(); }
+  function block(f, x) {
+    if (!ring) return; const n = ring.length; let p = 0; for (let i = 0; i < x.length; i++) { ring[(f + i) % n] = x[i]; const a = Math.abs(x[i]); if (a > p) p = a; } last = f + x.length; level = Math.max(p, level * .85); if (tape) { tape.f ??= f; tape.push(pcm(x)); }
+    const bar = Math.max(.012, noise * 5); if (p > bar) { if (last - quietT > 0) { let i = 0; while (i < x.length && Math.abs(x[i]) < bar * .5) i++; const at = (f + i) / rate - .006, late = Snd.ac.currentTime - at + inLag(); for (const fn of ears) fn(late); } } else noise += (p - noise) * (p < noise ? .3 : .03);
+  }
+  function grab(at, secs) { const n = Math.max(1, Math.round(secs * rate)), o = new Float32Array(n), a = Math.round(at * rate); if (!ring) return o; const from = Math.max(0, last - ring.length); for (let i = 0; i < n; i++) { const f = a + i; if (f >= from && f < last) o[i] = ring[f % ring.length]; } return o; }
+  const pcm = x => { const o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return o; };
+  const buffer = (x, r) => { const b = Snd.audio().createBuffer(1, Math.max(1, x.length), r), d = b.getChannelData(0); if (x instanceof Int16Array) for (let i = 0; i < x.length; i++) d[i] = x[i] / 32768; else d.set(x); return b; };
+  // Choosing the input: the amp's USB, an interface, a microphone. Names only show once the browser has been allowed to listen.
+  async function picker(E, hint = '') {
+    const L = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications'), now = st?.getAudioTracks()[0]?.getSettings?.().deviceId || ls.get('mic', ''); if (!E.isConnected) return;
+    E.innerHTML = `<div class="list pl2" style="margin-top:12px"><label class="r"><span class="grow">Input</span><select class="rin">${L.map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === now ? 'selected' : ''}>${esc(d.label || 'Input ' + (i + 1))}</option>`).join('')}</select></label><div class="r"><span class="grow">Level</span><span class="gv rlv" style="margin:0"><i></i></span></div><div class="r"><span class="grow">Timing<br><span class="mute sm">Raise it if recordings play back late</span></span><span class="st2"><button class="rn1" aria-label="Earlier">−</button><b class="rnv">${nudge()} ms</b><button class="rn2" aria-label="Later">+</button></span></div></div>${hint ? `<p class="mute sm">${esc(hint)}</p>` : ''}`;
+    E.querySelector('.rin').onchange = async e => { ls.set('mic', e.target.value); const who = [...users]; shut(); try { for (const w of who) await open(w); } catch (x) { toast(why(x)); } }; const nd = d => { ls.set('recnudge', Math.max(-200, Math.min(300, nudge() + d))); E.querySelector('.rnv').textContent = nudge() + ' ms'; }; E.querySelector('.rn1').onclick = () => nd(-5); E.querySelector('.rn2').onclick = () => nd(5);
+    const bar = E.querySelector('.rlv i'), id = setInterval(() => { if (!bar.isConnected) { clearInterval(id); return; } bar.style.width = Math.min(100, Math.sqrt(level) * 100) + '%'; }, 60);
+  }
+  // Leaving the page lets go of the input, so the browser's recording light never stays on
+  setInterval(() => { if (users.has('loops') && !$('lsi') && Loops.src === 'mic' && !(Gear.LP.kind && Loops.on)) Loops.source('pads'); }, 1000);
+  return { open, close, stream, grab, pcm, buffer, picker, why, sound, on: f => ears.add(f), tape(on) { const t = tape; tape = on ? [] : null; return t; }, get lag() { return inLag(); }, get level() { return level; }, get live() { return !!st; }, get rate() { return rate; }, get last() { return last; }, get name() { return st?.getAudioTracks()[0]?.label || ''; } };
+})();
+
+// A count-in and a click on the sound clock, for playing something in time. t0 is when beat 1 of bar 1 sounds.
+const Count = {
+  start({ bpm: b, bar = 4, click = true, bars = 1, beat }) {
+    const ac = Snd.audio(), d = 60 / b, first = ac.currentTime + .25, t0 = first + bars * bar * d; let k = 0; const say = (n, t) => setTimeout(() => { if (id) beat?.(n); }, Math.max(0, (t + (ac.outputLatency || ac.baseLatency || 0) - ac.currentTime) * 1000));
+    let id = setInterval(run, 25); function run() { while (first + k * d < ac.currentTime + .15) { const t = first + k * d, n = k - bars * bar; if (n < 0 || click) tick(t, k % bar ? 1 : 2); say(n, t); k++; } } run();
+    return { t0, d, now: (late = 0) => (ac.currentTime - (ac.outputLatency || ac.baseLatency || 0) - late - t0) / d, stop() { clearInterval(id); id = 0; } };
+  }
+};

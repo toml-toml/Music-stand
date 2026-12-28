@@ -23,6 +23,13 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `audio.js` | `Snd`: the audio context, sampled piano and guitar, microphone listening |
 | `gear.js` | MIDI: Launchpad (`LP`), USB piano, looper. The Gear page |
 | `loops.js`, `drums.js` | Loops, drum kit, beat maker and lessons |
+| `rec.js` | `Rec`: one shared, exactly timed input (amp USB, interface or microphone), and `Count`, the count-in. Loads before `loops.js` |
+| `notate.js` | Playing to a click becomes sheet music (USB piano) or a tab (guitar, single notes only) |
+| `takes.js` | Recordings for a song: sound, video and files, played together or saved as one file. They stay on the device and never sync |
+| `phrases.js` | Reading practice, two made-up bars at a time. Levels are `PHRASES` in `lessons.js` |
+| `recap.js` | The yearly recap, worked out from `plays.js` |
+| `inspo.js`, `pen.js` | Links to videos (nothing loads until Show is pressed); songwriting. The player's own songs are chord sheets marked `own` |
+| `check.js` | Gear Check: what is plugged in and working, with a report to copy. Ask for it first when gear misbehaves |
 | `amp.js`, `units.js` | Fender Mustang LT editor over USB (WebHID) |
 | `score.js`, `tab.js`, `learn.js`, `theory.js`, `music.js` | Sheet music (alphaTab), tab writer, note reading, chords and theory |
 | `lessons.js` | The piano reading lessons, one line each. How to add one is explained at the top |
@@ -58,6 +65,9 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Pads are notes 11 to 88 (row, then column). Round buttons are control changes: top 91 to 98, bottom 1 to 8, left 10 to 80, right 19 to 89.
 - Light colors go out as SysEx `0B`, values 0 to 63, at most 78 lights a message.
 - Left side: eight loops. Bottom row: start or stop all, undo, hold to clear all, click, then loop length Auto, 1, 2 or 4 bars. Those last four count the beat (amber is beat 1) while time is running. Hold an empty loop while playing and it loops on release. `beats` (Beats per Bar) is shared by the metronome, lights and loops; the drum beats are always in 4. The left and bottom rows are drawn on screen only when a Pro is connected.
+- Holding a loop with something in it: play to add notes, or let go after 650 ms to clear it. Nothing clears while the button is still down.
+- The Launchpad has four modes: drums, scale, chords, and loop volumes (`mix`), one column per loop.
+- Recorded loops keep their sound as a blob on the device (`clip-…`). Another device gets the loop without the sound.
 - Snap and its strength only change what a loop plays. `ev` keeps the original timing.
 - Players hit the next "1" while closing a loop. `once` and `hush` in `loops.js` stop that doubling the first note; `tests/seam.py` covers it.
 - Beats: 0 to 6 are presets, 7 and up are the player's own. Songs store a beat by index, so never remove one from the list; empty ones are hidden and reused.
@@ -71,6 +81,10 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Pad to sound is roughly Base + Output + Input. About 50 ms (10 + 40) on wired Windows speakers was clearly felt as lag. Before changing code, turn off Windows "Audio enhancements" and any sound software (such as Sonic Studio), then restart Chrome: it felt a little better, though Output still read 40.
 - The real fix on Windows was the driver. Realtek's only allowed 10 ms steps; switching to Microsoft's "High Definition Audio Device" in Device Manager took Base from 10 to 2.7 and Output from 40 to 8. Try this on any Windows computer that reads Base 10.
 
+## Dialogs
+
+The one `#dlg` is shared, and its `close` event arrives late. A close handler must check `D.open` first, or it can shut down the page that replaced it. Two lists with the same ids must never be on screen together.
+
 ## Style
 
 - Simple, fast and professional, with its own look. Not generic, not a copy of Apple Music or Spotify. No filler text and no permanent player bar.
@@ -81,4 +95,4 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 
 ## Not tested on real hardware yet
 
-Sync with a real private repository, the USB piano on an iPad, the amp and the looper.
+Sync with a real private repository, the USB piano on an iPad, the amp, the looper, and recording from a real guitar or microphone.

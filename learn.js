@@ -8,8 +8,8 @@ addEventListener('library', () => loadProg());
 const nextL = () => { loadProg(); return LESSONS.find(l => (prog[l.id] || 0) < GOAL); };
 function learnPage() {
   loadProg();
-  $('view').innerHTML = `<h1>Learn to Read</h1><div class="list">${LESSONS.map((l, i) => { const n = Math.min(GOAL, prog[l.id] || 0); return `<button class="r" data-l="${i}"><span class="pie" style="--p:${n / GOAL * 100}%">${n >= GOAL ? ic('check', 17) : ''}</span><span class="grow">${l.t}<br><span class="mute sm">${l.d}</span></span>${ic('chev', 16)}</button>`; }).join('')}</div><div class="list"><button class="r" data-l="mix"><span class="grow">Mixed Practice</span>${ic('chev', 16)}</button></div>`;
-  $('view').onclick = e => { const l = e.target.closest('[data-l]'); if (l && tabOf.p === 'learn' && sec === 'p') lesson(l.dataset.l === 'mix' ? null : LESSONS[+l.dataset.l]); };
+  $('view').innerHTML = `<h1>Learn to Read</h1><div class="list">${LESSONS.map((l, i) => { const n = Math.min(GOAL, prog[l.id] || 0); return `<button class="r" data-l="${i}"><span class="pie" style="--p:${n / GOAL * 100}%">${n >= GOAL ? ic('check', 17) : ''}</span><span class="grow">${l.t}<br><span class="mute sm">${l.d}</span></span>${ic('chev', 16)}</button>`; }).join('')}</div><div class="list"><button class="r" data-l="mix"><span class="grow">Mixed Practice</span>${ic('chev', 16)}</button></div>${Phrases.list()}`;
+  $('view').onclick = e => { const ph = e.target.closest('[data-ph]'); if (ph && tabOf.p === 'learn' && sec === 'p') return Phrases.open(PHRASES[+ph.dataset.ph]); const l = e.target.closest('[data-l]'); if (l && tabOf.p === 'learn' && sec === 'p') lesson(l.dataset.l === 'mix' ? null : LESSONS[+l.dataset.l]); };
 }
 const bf = async () => { try { await Snd.script('bravura.js'); if (!bf.f) { bf.f = new FontFace('BravuraUI', `url(${window.BRAVURA})`); document.fonts.add(await bf.f.load()); } } catch {} };
 const stepN = m => Math.floor(m / 12) * 7 + { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 }[m % 12];

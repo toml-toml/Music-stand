@@ -40,8 +40,8 @@ const Drums = (() => {
     let p = 0; for (const x of d) p = Math.max(p, Math.abs(x)); for (let i = 0; i < m; i++) d[i] *= .86 / p; return [[b, 0, 1]];
   }
   const LVL = { kick: 1, snare: .9, clap: .62, rim: .55, closed: .4, open: .42, shaker: .38, tamb: .32, crash: .55, ride: .4, bell: .42, cowbell: .4, conga: .7, low: .85, mid: .8, high: .8 };
-  function hit(k, v = 100, when = 0) { // v is 1 to 127, like a real pad
-    load(); const ac = Snd.ac, K = beat().kit && !les ? 1 : 0, L = (K ? null : bank[0][k]) || (bank[1][k] ||= synth(k)), x = v / 127, [b, o, r] = L[Math.min(L.length - 1, Math.floor(x * L.length))], s = ac.createBufferSource(), g = ac.createGain(), t = Math.max(ac.currentTime, when); s.buffer = b; s.playbackRate.value = r; g.gain.value = LVL[k] * (.12 + .88 * x ** 1.35); s.connect(g).connect(when ? bus : hbus); s.start(t, o);
+  function hit(k, v = 100, when = 0, to = null) { // v is 1 to 127, like a real pad
+    load(); const ac = Snd.ac, K = beat().kit && !les ? 1 : 0, L = (K ? null : bank[0][k]) || (bank[1][k] ||= synth(k)), x = v / 127, [b, o, r] = L[Math.min(L.length - 1, Math.floor(x * L.length))], s = ac.createBufferSource(), g = ac.createGain(), t = Math.max(ac.currentTime, when); s.buffer = b; s.playbackRate.value = r; g.gain.value = LVL[k] * (.12 + .88 * x ** 1.35); s.connect(g).connect(to || (when ? bus : hbus)); s.start(t, o);
     if (k === 'closed' || k === 'open') { ohs.forEach(([q, h]) => { h.gain.setTargetAtTime(0, t, .012); q.stop(t + .1); }); ohs = k === 'open' ? [[s, g]] : []; }
   }
 

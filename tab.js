@@ -190,5 +190,5 @@ function keys(e) {
   else if (/^\d$/.test(k)) { stop(); const now = Date.now(), two = dig && now - dig.at < 900 && dig.v * 10 + +k <= 24 && dig.v > 0 ? dig.v * 10 + +k : +k; put(at.k, two, false); dig = { v: two, at: now }; }
   else if (k === 'Backspace' || k === 'Delete') { stop(); erase(); } else if (k === ' ' && e.target.tagName !== 'BUTTON' || k === ' ' && e.target.closest('#neck')) { stop(); playing ? halt() : start(); } else if (/^[hpsbvmxn]$/.test(L)) { stop(); if (L === 'x' && !note()) put(at.k, 'x', false); else effect(L === 'p' ? 'h' : L); } else if (L === 'r') { stop(); $('tfx').querySelector('[data-c=rest]').click(); }
 }
-return { open, tex, text, peek, blank, TUNES, onsets, barLen };
+return { open, tex, text, peek, pieces, blank, TUNES, onsets, barLen };
 })();

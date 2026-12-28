@@ -27,14 +27,14 @@ function decode(kind, m) {
 }
 // Every recording is made ready ahead of time, a little at a time, so no note has to be prepared as it is played
 function ready() { const L = Object.entries(smp.map).flatMap(([k, A]) => A.map(m => [k, m])), go = () => { const x = L.shift(); if (!x) return; decode(...x); setTimeout(go, 4); }; go(); }
-function play(midi, kind = 'p', t = 0, v = .6, dur = 0, hand = false) {
-  audio(); const at = ac.currentTime + t, g = ac.createGain(); g.gain.value = v; g.connect(hand ? live : out);
+function play(midi, kind = 'p', t = 0, v = .6, dur = 0, hand = false, to = null) {
+  audio(); const at = ac.currentTime + t, g = ac.createGain(); g.gain.value = v; g.connect(to || (hand ? live : out));
   let s, from = 0; if (smp) { s = ac.createBufferSource(); const [b, r] = sample(kind, midi); s.buffer = b; from = b.from; s.playbackRate.value = r; }
   else { s = ac.createOscillator(); s.type = 'triangle'; s.frequency.value = 440 * 2 ** ((midi - 69) / 12); g.gain.setValueAtTime(v * .5, at); g.gain.exponentialRampToValueAtTime(.001, at + 1.2); }
   smp ? s.start(at, from) : s.start(at); if (dur) { g.gain.setValueAtTime(v, at + dur); g.gain.linearRampToValueAtTime(.0001, at + dur + .18); s.stop(at + dur + .2); }
   s.connect(g); if (!smp && !dur) s.stop(at + 1.3); return { stop() { try { g.gain.cancelScheduledValues(0); g.gain.setTargetAtTime(0, ac.currentTime, .06); s.stop(ac.currentTime + .4); } catch {} } };
 }
-const strum = (fr, t = 0, dur = 0, hand) => { let n = 0; return fr.map((f, i) => f >= 0 && play(M.TUNING[i] + f, 'g', t + n++ * .028, .42, dur, hand)); }; // starts with the first string that sounds
+const strum = (fr, t = 0, dur = 0, hand, to) => { let n = 0; return fr.map((f, i) => f >= 0 && play(M.TUNING[i] + f, 'g', t + n++ * .028, .42, dur, hand, to)); }; // starts with the first string that sounds
 
 // ---- Microphone ----
 function yin(x, sr) {

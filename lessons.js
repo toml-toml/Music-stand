@@ -16,3 +16,13 @@ const LESSONS = [
   { id: 'acc', t: 'Sharps and Flats', d: 'Black keys', clef: 'treble', q: [61, 63, 66, 68, 70, 73, 75].flatMap(m => [{ m, s: 1 }, { m, f: 1 }]).concat(nat(60, 74)), lo: 60, hi: 76, x: '♯ is the next key up. ♭ is the next key down. C♯ and D♭ are the same key.' },
   { id: 'beat', t: 'Note Lengths', d: 'Whole, half, quarter, eighth', clef: 'beat', x: 'A dot adds half the note’s length again.' }
 ];
+// Reading practice: two bars at a time, made up fresh and played in time (phrases.js). q is the notes to choose from, step is the biggest jump in that list,
+// and r is the rhythms one bar can have, as note lengths in beats that add up to 4. For 'grand', q is two lists: the right hand plays bar 1 and the left plays bar 2.
+const PHRASES = [
+  { id: 'ph1', t: 'Steady Steps', d: 'Right hand, C to G, quarter and half notes', clef: 'treble', q: nat(60, 67), step: 1, r: [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2], [2, 2]], x: 'Right thumb on middle C. Each note is one step from the last.' },
+  { id: 'ph2', t: 'Small Jumps', d: 'Right hand, C to G, skipping notes', clef: 'treble', q: nat(60, 67), step: 3, r: [[1, 1, 1, 1], [2, 1, 1], [1, 2, 1], [3, 1]], x: 'Look at the gap: line to line is a skip, line to space is a step.' },
+  { id: 'ph3', t: 'Left Hand', d: 'C to G, quarter and half notes', clef: 'bass', q: nat(48, 55), step: 2, r: [[1, 1, 1, 1], [2, 2], [1, 1, 2], [4]], x: 'Little finger on the C below middle C.' },
+  { id: 'ph4', t: 'Eighth Notes', d: 'Right hand, two notes to a beat', clef: 'treble', q: nat(60, 67), step: 2, r: [[.5, .5, 1, 1, 1], [1, .5, .5, 2], [1, 1, .5, .5, 1], [.5, .5, .5, .5, 2]], x: 'Joined notes are two to a beat. Count “1 and 2 and.”' },
+  { id: 'ph5', t: 'Whole Staff', d: 'Right hand, middle C to high G', clef: 'treble', q: nat(60, 79), step: 3, r: [[1, 1, 1, 1], [1, .5, .5, 2], [1.5, .5, 2], [2, 1, 1]], x: 'Move your hand when the notes leave it. Read one note ahead.' },
+  { id: 'ph6', t: 'Hand to Hand', d: 'Right hand, then left', clef: 'grand', q: [nat(60, 67), nat(48, 55)], step: 2, r: [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2]], x: 'The right hand plays the first bar and the left plays the second.' }
+];
