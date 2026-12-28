@@ -37,26 +37,35 @@ const Amp = (() => {
 
   // ---- Connecting
   async function open(d) { dev = d; rid = 0; for (const c of d.collections || []) if (c.outputReports?.length) { rid = c.outputReports[0].reportId || 0; break; } if (!d.opened) await d.open(); d.oninputreport = e => recv(new Uint8Array(e.data.buffer, e.data.byteOffset, e.data.byteLength)); on = true; await sync(); }
-  async function connect(fake) {
-    if (on) return; note = 'Connecting'; Object.assign(st, { fw: '', model: '', slots: [], slot: 0, p: null, orig: '', dirty: false }); sim = !!fake; log = []; show();
-    try { if (fake) await open(simulator()); else { const known = (await navigator.hid.getDevices?.().catch(() => []) || []).filter(d => d.vendorId === 0x1ed8 && d.collections?.some(c => c.outputReports?.length)), L = known.length ? known : await navigator.hid.requestDevice({ filters: [{ vendorId: 0x1ed8 }] }), d = L.find(d => d.collections?.some(c => c.outputReports?.length)) || L[0]; if (!d) { note = ''; return show(); } rec('i', 0, `${d.productName} ${d.vendorId.toString(16)}:${d.productId.toString(16)} ${JSON.stringify((d.collections || []).map(c => [c.usagePage, c.usage, c.inputReports?.length, c.outputReports?.length]))}`); await open(d); } }
+  const granted = async () => (await navigator.hid?.getDevices?.().catch(() => []) || []).filter(d => d.vendorId === 0x1ed8 && d.collections?.some(c => c.outputReports?.length)); let going = false;
+  // An amp that was allowed once connects by itself when the app opens or the amp is switched on, until Disconnect is pressed
+  async function auto() { if (on || going || !can() || document.hidden || !ls.get('ampauto', true) || !(await granted()).length || on || going) return; await connect(); if (on && !sim) toast('Amp connected'); }
+  async function connect(fake) { if (on || going) return; going = true; try { await link(fake); if (on && !fake) ls.set('ampauto', true); } finally { going = false; } }
+  async function link(fake) {
+    note = 'Connecting'; Object.assign(st, { fw: '', model: '', slots: [], slot: 0, p: null, orig: '', dirty: false }); sim = !!fake; log = []; show();
+    try { if (fake) await open(simulator()); else { const known = await granted(), L = known.length ? known : await navigator.hid.requestDevice({ filters: [{ vendorId: 0x1ed8 }] }), d = L.find(d => d.collections?.some(c => c.outputReports?.length)) || L[0]; if (!d) { note = ''; return show(); } rec('i', 0, `${d.productName} ${d.vendorId.toString(16)}:${d.productId.toString(16)} ${JSON.stringify((d.collections || []).map(c => [c.usagePage, c.usage, c.inputReports?.length, c.outputReports?.length]))}`); await open(d); } }
     catch (e) { rec('!', 0, e.message); note = /open|access|denied/i.test(e.message) ? 'The browser couldn’t open the amp. Close Fender Tone, unplug the USB cable and plug it back in.' : e.message; stop(); }
   }
   async function sync() {
     clearInterval(hb); hb = setInterval(() => send(M.beat, F.b(1, 1)), 1000); send(M.beat, F.b(1, 1)); await ask1([113, 200], M.modal, F.n(1, 0), F.n(2, 0)).catch(() => {}); await ask1(103, M.fw, F.b(1, 1)).catch(() => {}); await ask1(100, M.prod, F.b(1, 1)).catch(() => {});
     let miss = 0; for (let i = 1; i <= 60 && on; i++) { note = `Reading presets ${i} of 60`; status(); try { await ask1(31, M.retrieve, F.n(1, i)); miss = 0; } catch (e) { if (++miss > 2) { if (i < 5) { note = 'The amp is plugged in but isn’t answering. Copy the log and send it to Claude.'; return stop(); } break; } } }
-    send(M.modal, F.n(1, 1), F.n(2, 0)); await ask1(32, M.current, F.b(1, 1)).catch(() => {}); note = ''; if (!sim && st.slots.filter(Boolean).length > 1 && !Store.own.get('gear-amp')) keepAll(); show();
+    send(M.modal, F.n(1, 1), F.n(2, 0)); await ask1(32, M.current, F.b(1, 1)).catch(() => {}); note = ''; if (!sim && st.slots.filter(Boolean).length > 1 && !Store.own.get('gear-amp')) keepAll(); show(); if (on && cur?.tone && cur.tone.slot !== st.slot) await load(cur.tone.slot); // a song was opened before the amp was ready
   }
   const keepAll = () => Store.save({ id: 'gear-amp', kind: 'gear', at: Date.now(), fw: st.fw, slots: st.slots.map(x => x || '') });
   function stop() { on = false; clearInterval(hb); waits.forEach(w => clearTimeout(w.t)); waits = []; const d = dev; dev = null; try { d?.close?.(); } catch {} st.p = null; show(); }
   if (navigator.hid) navigator.hid.addEventListener?.('disconnect', e => { if (dev === e.device) { note = 'The amp was unplugged.'; stop(); } });
+  if (navigator.hid) { navigator.hid.addEventListener?.('connect', () => setTimeout(auto, 1500)); document.addEventListener('visibilitychange', () => { if (!document.hidden) auto(); }); }
 
   // ---- Changing things
   const q = new Map(); let qt = 0; // while a knob turns, send only its newest value, about 30 times a second
   function set(n, p, v) { const k = nodeOf(n); if (!k) return; (k.dspUnitParameters ||= {})[p] = v; st.dirty = true; badge(); q.set(n + '\n' + p, v); if (!qt) qt = setTimeout(push, 0); }
   function push() { for (const [k, v] of q) { const [n, p] = k.split('\n'); send(M.set, F.s(1, n), F.s(2, p), typeof v === 'boolean' ? F.b(6, v) : typeof v === 'string' ? F.s(4, v) : F.f(3, v)); } q.clear(); qt = setTimeout(() => { qt = 0; if (q.size) push(); }, 33); }
   async function swap(n, id) { try { await ask1([40, 200], M.replace, F.s(1, n), F.s(2, 'DUBS_' + id)); await ask1(32, M.current, F.b(1, 1)); st.dirty = true; show(); } catch (e) { toast(e.message); } }
-  async function load(i) { if (!on || i < 1 || i > 60) return; const w = want([37, 32]); st.slot = i; st.orig = ''; send(M.load, F.n(1, i)); show(); try { await w; await ask1(32, M.current, F.b(1, 1)); } catch (e) { toast(e.message); } }
+  let asked = 0; async function load(i) { // tried again if the amp misses it, unless something else has been picked since
+    if (!on || i < 1 || i > 60) return; const me = ++asked; let err = null;
+    for (let k = 0; k < 3 && on && me === asked; k++) { st.slot = i; st.orig = ''; show(); err = null; try { const w = want([37, 32], 1000); send(M.load, F.n(1, i)); await w; if (me !== asked) return; await ask1(32, M.current, F.b(1, 1)); if (st.slot === i) return; } catch (e) { err = e; } }
+    if (err && on && me === asked) toast(err.message);
+  }
   const two = t => { const W = t.toUpperCase().replace(/[^\x20-\x7e]/g, '').trim().split(/\s+/); let a = '', b = ''; for (const w of W) if (!b && (a + ' ' + w).trim().length <= 8) a = (a + ' ' + w).trim(); else b = (b + ' ' + w).trim(); if (!a) { a = b.slice(0, 8); b = b.slice(8); } return a.padEnd(8) + b.slice(0, 8).padEnd(8); }; // the amp shows names as two lines of eight
   function sure(t, x, l, cb) { const D = $('ask'); D.innerHTML = `<h2>${esc(t)}</h2><p class="mute" style="margin:8px 0 18px">${esc(x)}</p><div class="row" style="justify-content:flex-end"><button class="sec" id="ax">Cancel</button><button class="cta" id="ao">${esc(l)}</button></div>`; $('ax').onclick = () => D.close(); $('ao').onclick = () => { D.close(); cb(); }; D.showModal(); }
   async function write(i, name) { // the only place that overwrites a preset. The old one is kept for Undo.
@@ -110,7 +119,7 @@ const Amp = (() => {
   const opts = (a, n, id) => { const v = nodeOf(n).dspUnitParameters?.[id], L = id === 'gatePreset' ? GATE : id === 'cabsimType' ? Object.entries({ ...CAB, ...(v && !CAB[v] ? { [v]: v } : {}) }) : unit(nodeOf(n)).P.find(p => p[0] === id)[2].map(x => [x, x]); pop(a, L.map(([k, l]) => `<button class="li" data-v="${esc(k)}">${tick(k === v, l)}</button>`).join(''), p => p.onclick = e => { const b = e.target.closest('[data-v]'); if (b) { unpop(); set(n, id, b.dataset.v); show(); } }, 1); };
   function more(a) {
     const bk = Store.own.get('gear-amp'), old = bk?.slots?.[st.slot]; pop(a, `<button class="li" id="x1">${ic('save')}Save To…</button><button class="li" id="x2" ${st.dirty ? '' : 'disabled style="opacity:.4"'}>${ic('undo')}Undo All Changes</button>${old && !sim && old !== st.slots[st.slot] ? `<button class="li" id="x3">${ic('rew')}Restore From Backup</button>` : ''}<hr><button class="li" id="x7">${ic('amp')}Match Volumes</button>${sim ? '' : `<button class="li" id="x4">${ic('save')}Back Up All Presets</button><button class="li" id="x5">${ic('text')}Copy Log</button>`}<button class="li" id="x6">${ic('x')}${sim ? 'Close Pretend Amp' : 'Disconnect'}</button>`, () => {
-      const f = (i, fn) => { if ($(i)) $(i).onclick = () => { unpop(); fn(); }; }; f('x1', saveTo); f('x7', () => Match.open()); f('x2', () => load(st.slot)); f('x3', () => sure('Restore This Preset?', `Preset ${st.slot} goes back to how it was on ${new Date(bk.at).toLocaleDateString()}.`, 'Restore', () => back(st.slot, old, nice(J(old)?.info?.displayName)))); f('x4', () => sure('Back Up All Presets?', 'This replaces your earlier backup with what’s on the amp now.', 'Back Up', () => { keepAll(); toast('Backed up 60 presets'); })); f('x5', copyLog); f('x6', () => { note = ''; send(M.modal, F.n(1, 1), F.n(2, 0)).then(stop); }); }, 1);
+      const f = (i, fn) => { if ($(i)) $(i).onclick = () => { unpop(); fn(); }; }; f('x1', saveTo); f('x7', () => Match.open()); f('x2', () => load(st.slot)); f('x3', () => sure('Restore This Preset?', `Preset ${st.slot} goes back to how it was on ${new Date(bk.at).toLocaleDateString()}.`, 'Restore', () => back(st.slot, old, nice(J(old)?.info?.displayName)))); f('x4', () => sure('Back Up All Presets?', 'This replaces your earlier backup with what’s on the amp now.', 'Back Up', () => { keepAll(); toast('Backed up 60 presets'); })); f('x5', copyLog); f('x6', () => { note = ''; if (!sim) ls.set('ampauto', false); send(M.modal, F.n(1, 1), F.n(2, 0)).then(stop); }); }, 1);
   }
 
   // ---- A pretend amp that speaks the same messages, for trying the editor and for testing it
@@ -124,5 +133,5 @@ const Amp = (() => {
       else if (no === M.set) { const k = N(S(x[1])), id = S(x[2]); k.dspUnitParameters[id] = x[3] !== undefined ? Math.round(x[3] * 1e6) / 1e6 : x[4] !== undefined ? S(x[4]) : !!x[6]; if (!dirty) { dirty = true; say(38, F.b(1, 1)); } } else if (no === M.replace) { const k = N(S(x[1])), u = U.get(S(x[2]).slice(5)); k.FenderId = S(x[2]); k.dspUnitParameters = { bypass: false, bypassType: 'Post', ...u.def }; dirty = true; say(40, F.s(1, S(x[1])), F.s(2, S(x[2]))); }
       else if (no === M.save || no === M.saveTo) { if (no === M.saveTo) { slot = x[2]; c.info.displayName = S(x[1]); } P[slot] = JSON.stringify(c); dirty = false; say(50, F.s(1, c.info.displayName), F.n(2, slot)); } else if (no === M.saveAs) { P[x[3]] = S(x[1]); say(50, F.s(1, ''), F.n(2, x[3])); } } };
   }
-  return { known, source, page, connect, stop, load, put, st, nameOf, can, turn, step: d => on && load(st.slot + d < 1 ? 60 : st.slot + d > 60 ? 1 : st.slot + d), get on() { return on && !!st.p; }, get note() { return note; }, get sim() { return sim; }, get dev() { return dev; }, get log() { return log; } };
+  return { known, source, page, connect, auto, stop, load, put, st, nameOf, can, turn, step: d => on && load(st.slot + d < 1 ? 60 : st.slot + d > 60 ? 1 : st.slot + d), get on() { return on && !!st.p; }, get note() { return note; }, get sim() { return sim; }, get dev() { return dev; }, get log() { return log; } };
 })();

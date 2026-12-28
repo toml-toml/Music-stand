@@ -8,12 +8,12 @@ document.body.classList.toggle('plain', !ls.get('glass', true)); document.body.c
 // Start up, and keep the offline copy fresh.
 // The first screen waits for the library, and up to a fifth of a second for its covers, so it opens on your songs and not on an empty Stand.
 setBpm(bpm); let shown = false; const first = () => { if (shown) return refresh(); shown = true; home(); }; setTimeout(() => shown || first(), 4000); // storage is stuck: show the app anyway
-(Store.ready = Store.boot()).then(async () => { loadProg(true); const art = Art.boot().catch(() => {}); await Promise.race([art, new Promise(r => setTimeout(r, 200))]); first(); welcome(); setTimeout(Clip.mend, 900); return art; }).then(() => { dispatchEvent(new Event('artwork')); setTimeout(Art.sweep, 1500); setTimeout(Tempo.sweep, 6000); Cloud.start(); Gear.start(); setTimeout(prep, 400); });
+(Store.ready = Store.boot()).then(async () => { loadProg(true); const art = Art.boot().catch(() => {}); await Promise.race([art, new Promise(r => setTimeout(r, 200))]); first(); welcome(); setTimeout(Clip.mend, 900); return art; }).then(() => { dispatchEvent(new Event('artwork')); setTimeout(Art.sweep, 1500); setTimeout(Tempo.sweep, 6000); Cloud.start(); Gear.start(); Amp.auto(); setTimeout(prep, 400); });
 // Work out every song's key, color and cover in short bursts while nothing else is happening, so lists open instantly
 function prep() { const L = Store.songs(); let i = 0; (function go() { const t = performance.now(); while (i < L.length && performance.now() - t < 6) { const s = L[i++]; info(s); Art.print(s); img(s, 1); } if (i < L.length) setTimeout(go, 24); })(); }
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; if (!$('home').hidden && !picking && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) home(); else if (cur?.kind === 'score') scoreView.lay?.(); });
 // Updates. The new version downloads in the background; a restart switches to it. BUILD must match the number in sw.js, and only ever goes up: devices compare it. VERSION is what people see.
-const BUILD = 50, VERSION = '0.' + BUILD, Update = (() => {
+const BUILD = 51, VERSION = '0.' + BUILD, Update = (() => {
   const sw = 'serviceWorker' in navigator, can = !hosted && location.protocol !== 'file:', U = { ready: false, can }; let reg = null, at = 0, busy = false;
   const mark = () => { U.ready = true; document.body.classList.add('upd'); if ($('s9l')) $('s9l').textContent = 'Restart to Update'; };
   const latest = async () => +(/music-stand-(\d+)/.exec(await (await fetch('sw.js?at=' + Date.now(), { cache: 'no-store' })).text())?.[1] || 0);

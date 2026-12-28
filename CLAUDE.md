@@ -31,7 +31,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `recap.js` | The yearly recap, worked out from `plays.js` |
 | `inspo.js`, `pen.js` | Links to videos (nothing loads until Show is pressed); songwriting. The player's own songs are chord sheets marked `own` |
 | `check.js` | Gear Check: what is plugged in and working, with a report to copy. Ask for it first when gear misbehaves |
-| `amp.js`, `units.js` | Fender Mustang LT editor over USB (WebHID) |
+| `amp.js`, `units.js` | Fender Mustang LT editor over USB (WebHID). Once allowed, it connects by itself (`Amp.auto`) and follows each song's `tone` |
 | `match.js` | `Match`: evens out preset volumes by measuring each one over the amp's USB sound while the user strums |
 | `score.js`, `tab.js`, `learn.js`, `theory.js`, `music.js` | Sheet music (alphaTab), tab writer, note reading, chords and theory |
 | `lessons.js` | The piano reading lessons, one line each. How to add one is explained at the top |
