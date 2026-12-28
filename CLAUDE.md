@@ -1,0 +1,70 @@
+# Music stand
+
+A guitar and piano practice app: song sheets, tabs, sheet music, chords and theory, tuner, metronome, drum pads, loops, and control of real gear. Live at https://toml-toml.github.io/Music-stand/ (GitHub Pages serves the `main` branch). Used on an iPad Home Screen, computers and a phone, often with no connection.
+
+This repository is **public**. Never commit keys, private links, or the owner's personal files.
+
+## How it's built
+
+- Plain JavaScript, HTML and CSS. No build step, no packages, no framework. Files are classic scripts that share top-level names, loaded in the order in `index.html`. Check a name isn't already used before adding one.
+- Must work offline, so nothing may depend on a CDN. Online lookups (artwork, tempos) are extras that fail quietly.
+- **New file:** add it to `index.html` and to `FILES` in `sw.js`.
+
+| File | What it does |
+|---|---|
+| `app.js` | Screens, navigation, chord sheets, metronome, settings |
+| `store.js` | The library, in IndexedDB. Songs, folders, ink and gear are all records |
+| `songs.js`, `tom.js`, `users.js` | Starter songs, the owner's built-in song list, friends as separate users |
+| `audio.js` | `Snd`: the audio context, sampled piano and guitar, microphone listening |
+| `gear.js` | MIDI: Launchpad (`LP`), USB piano, looper. The Gear page |
+| `loops.js`, `drums.js` | Loops, drum kit, beat maker and lessons |
+| `amp.js`, `units.js` | Fender Mustang LT editor over USB (WebHID) |
+| `score.js`, `tab.js`, `learn.js`, `theory.js`, `music.js` | Sheet music (alphaTab), tab writer, note reading, chords and theory |
+| `clip.js`, `parts.js`, `scan.js`, `ink.js` | Cleaning up pasted tabs, several parts per song, paper scanner, drawing on pages |
+| `cloud.js` | Sync through a private GitHub repository. Not yet used for real |
+| `art.js`, `tempo.js` | Cover art, artist photos, tempo lookup |
+| `start.js`, `sw.js` | Starting up, updates, the offline copy |
+
+`alphatab.js`, `pdf.js`, `pdfworker.js`, `bravura.js`, `samples.js`, `kit.js` and `soundfont.js` are libraries and sound data. Don't open them whole, and don't reformat them.
+
+## Trying a change
+
+`python serve.py`, then open http://localhost:8000 in **Chrome** (Web MIDI needs Chrome or Edge). The local page has its own empty library. The live library is untouched. Only one tab should use the Launchpad at a time, so close the live app first.
+
+## Tests
+
+`pip install playwright` and `playwright install chromium` once, then `python tests/run.py`. They run the app in a hidden browser with a pretend Launchpad, piano, amp and GitHub. They can't tell how the real hardware feels. "Service worker ... sandboxed" errors are harmless.
+
+## Going live
+
+1. Run the tests. Don't ship if any fail.
+2. Raise the version in **both** `sw.js` (`music-stand-N`) and `start.js` (`BUILD = N`). They must match, or devices won't update.
+3. `git pull`, commit, push to `main`. Pages takes about a minute and a half.
+4. On each device: settings, then Check for Updates.
+
+## Launchpad Pro (the original, not mk3)
+
+- SysEx id `0x10`. It needs standalone mode (`F0 00 20 29 02 10 21 01 F7`) **before** the Programmer layout (`F0 00 20 29 02 10 2C 03 F7`).
+- Use only the Standalone port: the second of three, and on Windows it can be called `MIDIIN2` / `MIDIOUT2 (Launchpad Pro)`.
+- Pads are notes 11 to 88 (row, then column). Round buttons are control changes: top 91 to 98, bottom 1 to 8, left 10 to 80, right 19 to 89.
+- Light colors go out as SysEx `0B`, values 0 to 63, at most 78 lights a message.
+- Left side: eight loops. Bottom row: start or stop all, undo, hold to clear all, unused, then loop length Auto, 1, 2 or 4 bars.
+
+## Keep it fast
+
+- When a pad is hit: sound first, then the Launchpad's lights, then the screen in `nextFrame`. Never put page work before the sound.
+- Sounds played by hand go through `Snd.live`, not `Snd.out`, whose compressor adds 6 ms.
+- Timed sounds are scheduled ahead on the audio clock, never with a bare `setTimeout`.
+- Bluetooth speakers are slow whatever the code does. The readout above the pads shows the delay.
+
+## Style
+
+- Simple, fast and professional, with its own look. Not generic, not a copy of Apple Music or Spotify. No filler text and no permanent player bar.
+- Everything should be obvious without instructions. Adding songs should be very easy.
+- Buttons use Title Case; sentences are short and plain. Respect light and dark, phone width, and reduced motion.
+- Don't copy other people's tabs into the app in bulk.
+- Answer briefly and lead with the result.
+
+## Not tested on real hardware yet
+
+Sync with a real private repository, the USB piano on an iPad, the amp and the looper.
