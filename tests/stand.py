@@ -28,4 +28,9 @@ try:
   g.wait_for_timeout(350);ck('fast notches all count',E(at)==n-1,[E(at),n]);ck('snapping is back on',E("getComputedStyle($('deck')).scrollSnapType")=='x mandatory',E("getComputedStyle($('deck')).scrollSnapType"))
   E("()=>{['G','Am','C','A','Bb','Em','F#m','D'].forEach((c,i)=>Store.merge({id:'sk'+i,kind:'chords',sec:'g',title:'K'+c,artist:'',body:Array(4).fill(c+'  '+c+'\\nla la la la la').join('\\n'),added:50+i,updated:1}));dispatchEvent(new Event('library'));front()}");g.wait_for_timeout(900);k=E("[...document.querySelectorAll('.keys b')].map(b=>b.textContent)");R=['A','Bb','B','C','C#','D','Eb','E','F','F#','G','Ab'];alt={'Db':'C#','D#':'Eb','Gb':'F#','G#':'Ab','A#':'Bb'}
   o=[R.index(alt.get(x.rstrip('m'),x.rstrip('m')))*2+x.endswith('m') for x in k];ck('keys run A to G',len(k)>5 and o==sorted(o),k);print(k);g.screenshot(path='shots/st1.png')
+  # wide windows: the sheet in the middle is the one in front, and the page takes its color
+  for w in (1920,1536,820):
+   g.set_viewport_size({'width':w,'height':900});g.wait_for_timeout(200);E("front.last='';front()")
+   for i in (0,3):
+    E("i=>{const d=$('deck'),c=d.children[i];d.scrollLeft=c.offsetLeft+c.offsetWidth/2-d.clientWidth/2}",i);g.wait_for_timeout(700);r=E("()=>{const d=$('deck'),X=[...d.children].map(c=>{const r=c.getBoundingClientRect();return r.left+r.width/2-d.clientWidth/2}),i=X.reduce((a,x,k)=>Math.abs(x)<Math.abs(X[a])?k:a,0);return [i,Math.round(X[i]),i?Math.round(X[i-1]+X[i+1]):0,document.body.style.getPropertyValue('--h')===d.children[i].dataset.h,+d.children[i].style.zIndex]}");ck(f'{w} wide, sheet {i} is centered and in front',r[0]==i and abs(r[1])<2 and abs(r[2])<3 and r[3] and r[4]==20,r)
 finally: srv.terminate()

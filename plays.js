@@ -21,12 +21,13 @@ const Plays = (() => {
   const mix = (L, seed) => { const h = s => { let x = 7; for (const c of seed + s.id) x = (x * 31 + c.charCodeAt(0)) >>> 0; return (x * 2654435761) >>> 0; }; return [...L].sort((a, b) => h(a) - h(b)); };
   function deck(L, recent, pins = [], size = 12) {
     const F = L.filter(s => !empty(s)), now = Date.now(), seed = today(), R = [...new Set([...F.filter(last).sort((a, b) => last(b) - last(a)), ...recent.filter(s => F.includes(s))])], known = new Set(R);
-    const old = F.filter(s => last(s) && now - last(s) > 21 * DAY1).sort((a, b) => count(b) - count(a)).slice(0, 12), GROUPS = [['Played Recently', R, 3], ['Favorite', mix(F.filter(s => s.fav), seed), 3], ['Been a While', mix(old, seed), 3], ['Just Added', F.filter(s => now - Store.addedOf(s) < 14 * DAY1).sort((a, b) => Store.addedOf(b) - Store.addedOf(a)), 2], ['Most Played', F.filter(s => count(s) > 2).sort((a, b) => count(b) - count(a)), 2]];
-    const P = pins.map(([i, at]) => ({ s: F.find(s => s.id === i), at, why: 'Pinned' })).filter(x => x.s).sort((a, b) => a.at - b.at), used = new Set(P.map(x => x.s)), by = new Map(), out = [], room = size - P.length, names = s => Art.norm(s.artist || '') || s.id;
+    const old = F.filter(s => last(s) && now - last(s) > 21 * DAY1).sort((a, b) => count(b) - count(a)).slice(0, 12), GROUPS = [['Played Recently', R, 3], ['Favorite', mix(F.filter(s => s.fav), seed), 3], ['Not Played Lately', mix(old, seed), 3], ['Just Added', F.filter(s => now - Store.addedOf(s) < 14 * DAY1).sort((a, b) => Store.addedOf(b) - Store.addedOf(a)), 2], ['Most Played', F.filter(s => count(s) > 2).sort((a, b) => count(b) - count(a)), 2]];
+    const P = pins.map(([i, at]) => ({ s: F.find(s => s.id === i), at, why: 'Moved by You' })).filter(x => x.s).sort((a, b) => a.at - b.at), used = new Set(P.map(x => x.s)), by = new Map(), out = [], room = size - P.length, names = s => Art.norm(s.artist || '') || s.id;
     const take = (list, why, crowd) => { const s = list.find(s => !used.has(s) && (crowd || (by.get(names(s)) || 0) < 2)); if (!s || out.length >= room) return false; used.add(s); by.set(names(s), (by.get(names(s)) || 0) + 1); out.push({ s, why }); return true; };
     for (let r = 0; r < 3; r++) for (const [why, list, n] of GROUPS) if (r < n) take(list, why);
-    const rest = mix(F, seed).sort((a, b) => known.has(a) - known.has(b)); while (take(rest, 'From Your Songs')); while (take(rest, 'From Your Songs', true)); // no more than two by one artist, unless there is nothing else
+    const rest = mix(F, seed).sort((a, b) => known.has(a) - known.has(b)); while (take(rest, 'Not Played Lately')); while (take(rest, 'Not Played Lately', true)); // no more than two by one artist, unless there is nothing else
     for (const x of P) out.splice(Math.min(x.at, out.length), 0, x); return out;
   }
-  return { count, last, tick, flush, deck };
+  const about = (s, why) => why === 'Most Played' ? count(s) + ' plays' : why === 'Not Played Lately' && last(s) ? 'Last played ' + new Date(last(s)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  return { count, last, tick, flush, deck, about };
 })();

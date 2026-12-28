@@ -13,7 +13,7 @@ setBpm(bpm); let shown = false; const first = () => { if (shown) return refresh(
 function prep() { const L = Store.songs(); let i = 0; (function go() { const t = performance.now(); while (i < L.length && performance.now() - t < 6) { const s = L[i++]; info(s); Art.print(s); img(s, 1); } if (i < L.length) setTimeout(go, 24); })(); }
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; if (!$('home').hidden && !picking && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) home(); else if (cur?.kind === 'score') scoreView.lay?.(); });
 // Updates. The new version downloads in the background; a restart switches to it. BUILD must match the number in sw.js, and only ever goes up: devices compare it. VERSION is what people see.
-const BUILD = 37, VERSION = '0.' + BUILD, Update = (() => {
+const BUILD = 38, VERSION = '0.' + BUILD, Update = (() => {
   const can = !hosted && 'serviceWorker' in navigator && location.protocol !== 'file:', U = { ready: false, can }; let reg = null, at = 0, busy = false;
   const mark = () => { U.ready = true; document.body.classList.add('upd'); if ($('s9l')) $('s9l').textContent = 'Restart to Update'; };
   const latest = async () => +(/music-stand-(\d+)/.exec(await (await fetch('sw.js?at=' + Date.now(), { cache: 'no-store' })).text())?.[1] || 0);
@@ -32,6 +32,6 @@ setTimeout(warm, 60);
 if (!hosted && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   // On iPhone and iPad a Home Screen icon keeps the friend link only when there is no manifest, and the icon has storage of its own
   const friendly = /[?&]friend\b/.test(location.search) && (/iP(hone|ad|od)/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  for (const [r, h] of [...(friendly ? [] : [['manifest', 'manifest.json']]), ['apple-touch-icon', 'icon.png']]) { const l = document.createElement('link'); l.rel = r; l.href = h; document.head.append(l); }
+  for (const [r, h] of [...(friendly ? [] : [['manifest', 'manifest.json']]), ['apple-touch-icon', 'icon-light.png']]) { const l = document.createElement('link'); l.rel = r; l.href = h; document.head.append(l); }
   navigator.storage?.persist?.(); Update.start();
 }
