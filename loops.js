@@ -2,7 +2,7 @@
 // locked to each other and to the drums, and follow the tempo. On a Launchpad Pro the left side is the loops and the bottom row runs them.
 const Loops = (() => {
   const AHEAD = .13, HOLD = 650, LEN = [0, 1, 2, 4]; let S = Array(8).fill(null), key = null, bars = ls.get('loopbars', 0), snap = ls.get('loopsnap', 0), pull = ls.get('looppull', 100), arm = -1, R = null, tail = null, O = 0, spb = .5, P = 0, timer = 0, past = [], were = [], sbpm = 0, lastPaint = 0, grip = null, ticker = 0, beatWas = -1, over = null, pick = false, src = 'pads', swept = false; const G = [], open = new Map();
-  const ac = () => Snd.audio(), lag = () => ac().outputLatency || ac().baseLatency || 0, anyOn = () => S.some(l => l?.on), full = () => S.some(Boolean), pos = t => (t - O) / spb, bb = () => Drums.going ? 4 : beats, clone = x => JSON.parse(JSON.stringify(x));
+  const ac = () => Snd.audio(), lag = () => ac().outputLatency || ac().baseLatency || 0, anyOn = () => S.some(l => l?.on), full = () => S.some(Boolean), pos = t => (t - O) / spb, bb = () => Drums.going ? Drums.bar : beats, clone = x => JSON.parse(JSON.stringify(x));
   const rid = () => 'gear-loops' + (Store.user ? '-' + Store.user : ''); let seen, wait = null;
   const save = () => { clearTimeout(save.t); wait = { id: key, kind: 'gear', bpm: sbpm, loops: S.map(l => l && { ev: l.ev, len: l.len, off: l.off, ...(l.vol != null && l.vol !== 1 ? { vol: l.vol } : {}), ...(l.clip ? { clip: l.clip } : {}) }) }; save.t = setTimeout(flush, 400); };
   function flush() { clearTimeout(save.t); if (!wait) return; const w = wait; wait = null; Store.save(w); if (w.id === key) seen = Store.own.get(key)?.updated; }
@@ -112,7 +112,7 @@ const Loops = (() => {
   const drummed = l => !!l?.ev.some(e => e[1] === 'd');
   function toBeat(anchor) {
     let mix = false; pop(anchor, `${seg('lbm', [['new', 'New Beat'], ['mix', 'On Top of Current']], 'new', 'flat')}<div style="margin-top:10px">${S.map((l, i) => drummed(l) ? `<button class="li" data-l="${i}">Loop ${i + 1}</button>` : '').join('')}</div><p class="mute sm" style="padding:6px 0 0">Current: ${esc(Drums.beats[Drums.n].name)}. Presets stay as they are; you get your own copy. Only drum hits go in, up to two bars.</p>`, p => {
-      onSeg('lbm', v => { mix = v === 'mix'; }); p.onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; const i = +b.dataset.l, l = S[i]; unpop(); if (!l) return; const n = Drums.take(l.ev, l.len, mix); toast(`Loop ${i + 1} is in ${n}${l.len > 8 ? '. Only its first two bars fit' : ''}`, 'Undo', Drums.undo); }; });
+      onSeg('lbm', v => { mix = v === 'mix'; }); p.onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; const i = +b.dataset.l, l = S[i]; unpop(); if (!l) return; const n = Drums.take(l.ev, l.len, mix); toast(`Loop ${i + 1} is in ${n}${l.len > 2 * (Drums.beats[Drums.n].q || 16) / 4 ? '. Only its first two bars fit' : ''}`, 'Undo', Drums.undo); }; });
   }
   function click() { if (!R?.free) metro(!mt); paint(); } // a first loop with no click sets the tempo itself, so leave it alone until it is done
   // The next bar line, for drums or a click that start while loops are playing

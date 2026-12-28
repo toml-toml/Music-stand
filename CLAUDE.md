@@ -23,6 +23,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `audio.js` | `Snd`: the audio context, sampled piano and guitar, microphone listening |
 | `gear.js` | MIDI: Launchpad (`LP`), USB piano, looper. The Gear page |
 | `loops.js`, `drums.js` | Loops, drum kit, beat maker and lessons |
+| `grooves.js` | Extra beats, kits, fills and background sounds for the drums. How to add a beat is at the top |
 | `rec.js` | `Rec`: one shared, exactly timed input (amp USB, interface or microphone), and `Count`, the count-in. Loads before `loops.js` |
 | `notate.js` | Playing to a click becomes sheet music (USB piano) or a tab (guitar, single notes only) |
 | `takes.js` | Recordings for a song: sound, video and files, played together or saved as one file. They stay on the device and never sync |
@@ -64,13 +65,13 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Use only the Standalone port: the second of three, and on Windows it can be called `MIDIIN2` / `MIDIOUT2 (Launchpad Pro)`.
 - Pads are notes 11 to 88 (row, then column). Round buttons are control changes: top 91 to 98, bottom 1 to 8, left 10 to 80, right 19 to 89.
 - Light colors go out as SysEx `0B`, values 0 to 63, at most 78 lights a message.
-- Left side: eight loops. Bottom row: start or stop all, undo, hold to clear all, click, then loop length Auto, 1, 2 or 4 bars. Those last four count the beat (amber is beat 1) while time is running. Hold an empty loop while playing and it loops on release. `beats` (Beats per Bar) is shared by the metronome, lights and loops; the drum beats are always in 4. The left and bottom rows are drawn on screen only when a Pro is connected.
+- Left side: eight loops. Bottom row: start or stop all, undo, hold to clear all, click, then loop length Auto, 1, 2 or 4 bars. Those last four count the beat (amber is beat 1) while time is running. Hold an empty loop while playing and it loops on release. `beats` (Beats per Bar) is shared by the metronome, lights and loops; the drum beats keep their own: 4, or 3 for a waltz (`q: 12` steps). The left and bottom rows are drawn on screen only when a Pro is connected.
 - Holding a loop with something in it: play to add notes, or let go after 650 ms to clear it. Nothing clears while the button is still down.
 - The Launchpad has four modes: drums, scale, chords, and loop volumes (`mix`), one column per loop.
 - Recorded loops keep their sound as a blob on the device (`clip-…`). Another device gets the loop without the sound.
 - Snap and its strength only change what a loop plays. `ev` keeps the original timing.
 - Players hit the next "1" while closing a loop. `once` and `hush` in `loops.js` stop that doubling the first note; `tests/seam.py` covers it.
-- Beats: 0 to 6 are presets, 7 and up are the player's own. Songs store a beat by index, so never remove one from the list; empty ones are hidden and reused.
+- Beats: 0 to 6 are presets, 7 and up are the player's own, or a preset from `grooves.js` (marked `pre`) that joined when first picked. Songs store a beat by index, so never remove one from the list; empty ones are hidden and reused.
 
 ## Keep it fast
 
