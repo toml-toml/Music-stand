@@ -25,8 +25,8 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `loops.js`, `drums.js` | Loops, drum kit, beat maker and lessons |
 | `grooves.js` | Extra beats, kits, fills and background sounds for the drums. How to add a beat is at the top |
 | `rec.js` | `Rec`: one shared, exactly timed input (amp USB, interface or microphone), and `Count`, the count-in. Loads before `loops.js` |
-| `notate.js` | Playing to a click becomes sheet music (USB piano) or a tab (guitar, single notes only) |
-| `takes.js` | Recordings for a song: sound, video and files, played together or saved as one file. They stay on the device and never sync |
+| `notate.js` | Playing to a click becomes sheet music (USB piano) or a tab (guitar, single notes only). Opened from Add, next to Write a Tab, not from Record |
+| `takes.js` | Recordings for a song: sound, video and files, played together or saved as one file. They stay on the device and never sync. Each take has `off`, its place in seconds on a timeline the song's takes share; recording can start anywhere on it |
 | `phrases.js` | Reading practice, two made-up bars at a time. Levels are `PHRASES` in `lessons.js` |
 | `recap.js` | The yearly recap, worked out from `plays.js` |
 | `inspo.js`, `pen.js` | Links to videos (nothing loads until Show is pressed); songwriting. The player's own songs are chord sheets marked `own` |
