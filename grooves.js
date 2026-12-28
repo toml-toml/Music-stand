@@ -61,7 +61,7 @@ const Groove = (() => {
     const b = ac.createBuffer(1, m, R), o = b.getChannelData(0); for (let j = 0; j < m; j++) o[j] = j < x ? d[j] * Math.sqrt(j / x) + d[m + j] * Math.sqrt(1 - j / x) : d[j]; return bed[i] = b; // the end melts into the start, so the repeat can't be heard
   }
   const air = { get at() { return ls.get('dair', 0); }, get on() { return !!on; },
-    play() { this.stop(); const i = this.at, ac = Snd.audio(); if (!i) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = airOf(ac, i); s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime([0, .16, .13, .2][i], ac.currentTime, .4); s.connect(g).connect(Snd.out); s.start(); on = [s, g]; },
+    play() { this.stop(); const i = this.at, ac = Snd.audio(); if (!i) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = airOf(ac, i); s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime([0, .16, .13, .2][i], ac.currentTime, .4); s.connect(g).connect(Snd.out); g.connect(Snd.tap); s.start(); on = [s, g]; },
     stop() { if (!on) return; const [s, g] = on, t = Snd.ac.currentTime; on = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .15); s.stop(t + 1); } };
   return { FEEL, KITS, LIB, FILLS, KEEP, AIR, drum, air };
 })();

@@ -10,24 +10,40 @@ const Rec = (() => {
   const AMP = /mustang|fender/i, called = l => AMP.test(l) ? `Guitar Amp (${(l.match(/\(([^()]*(?:mustang|fender)[^()]*)\)/i) || [, l])[1]})` : l; // Windows calls the amp “Internal AUX Jack”
   const why = e => /NotAllowed|Permission|denied/i.test(e?.name + e?.message) ? 'The browser is blocking the microphone. Allow it for this site, then try again.' : /NotFound|Overconstrained/i.test(e?.name) ? 'No microphone or guitar input found. Plug it in and try again.' : /NotReadable/i.test(e?.name) ? 'Another app is using that input. Close it and try again.' : 'This browser can’t record here.';
   const sound = (id, more = {}) => ({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, latency: 0, ...(id ? { deviceId: { exact: id } } : {}), ...more });
-  async function stream(video) { // the chosen input, or the usual one when it isn't plugged in
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('none'); const id = ls.get('mic', ''), get = a => navigator.mediaDevices.getUserMedia({ audio: a, ...(video ? { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } } : {}) });
+  async function stream(video, want = ls.get('mic', '')) { // the chosen input, or the usual one when it isn't plugged in
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('none'); const id = want, get = a => navigator.mediaDevices.getUserMedia({ audio: a, ...(video ? { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } } : {}) });
     if (!id) { const s = await get(sound('')), a = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).find(d => d.kind === 'audioinput' && AMP.test(d.label)); if (!a || idOf(s) === a.deviceId) return s; s.getTracks().forEach(t => t.stop()); try { const x = await get(sound(a.deviceId)); ls.set('mic', a.deviceId); return x; } catch { return get(sound('')); } } // nothing chosen yet: a plugged-in amp is the likely one
     try { return await get(sound(id)); } catch (e) { if (!id || !/Overconstrained|NotFound/.test(e.name)) throw e; return get(sound('')); }
   }
-  async function film() { // camera and sound, with the boost added to the sound
-    const s = await stream(true), db = boostOf(s); s.end = () => s.getTracks().forEach(t => t.stop()); if (!db) return s; const c = Snd.audio(), a = c.createMediaStreamSource(s), g = c.createGain(), w = c.createWaveShaper(), d = c.createMediaStreamDestination(); g.gain.value = times(db) / 4; w.curve = Float32Array.from({ length: 4097 }, (_, i) => soft((i - 2048) / 512)); a.connect(g).connect(w).connect(d);
+  async function film(id) { // camera and sound, with the boost added to the sound
+    const s = id === null ? await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } }) : await stream(true, id), db = boostOf(s); s.end = () => s.getTracks().forEach(t => t.stop()); if (!db || id === null) return s; const c = Snd.audio(), a = c.createMediaStreamSource(s), g = c.createGain(), w = c.createWaveShaper(), d = c.createMediaStreamDestination(); g.gain.value = times(db) / 4; w.curve = Float32Array.from({ length: 4097 }, (_, i) => soft((i - 2048) / 512)); a.connect(g).connect(w).connect(d);
     const o = new MediaStream([...s.getVideoTracks(), ...d.stream.getAudioTracks()]); o.end = () => { s.end(); a.disconnect(); }; return o;
+  }
+  async function ear(ac, cb) { // a node that hands over what flows into it, with the exact moment of each piece
+    let n; if (ac.audioWorklet && window.AudioWorkletNode) { await (ear.ok ||= (async () => { const u = URL.createObjectURL(new Blob([WORK], { type: 'text/javascript' })); try { await ac.audioWorklet.addModule(u); } finally { URL.revokeObjectURL(u); } })().catch(e => { ear.ok = null; throw e; })); n = new AudioWorkletNode(ac, 'ms-rec', { numberOfOutputs: 1 }); n.port.onmessage = e => cb(e.data[0], e.data[1]); }
+    else { n = ac.createScriptProcessor(2048, 1, 1); n.onaudioprocess = e => cb(Math.round((e.playbackTime - 4096 / ac.sampleRate) * ac.sampleRate), new Float32Array(e.inputBuffer.getChannelData(0))); }
+    const mute = ac.createGain(); mute.gain.value = 0; n.connect(mute).connect(ac.destination); return n;
+  }
+  // One of several things being recorded at once: an input, or a sound the app makes. All are stamped by the same clock, so they can't drift apart.
+  const lines = new Set(), short = l => called(l).replace(/^Default - /, '').replace(/\s*\(.*$/, '').trim() || 'Take';
+  async function line({ id, from }) {
+    const ac = Snd.audio(), L = { app: !!from, rate: ac.sampleRate, tape: [], f: null }; lines.add(L); let s = null, src = from, n = null, g = 1;
+    L.end = () => { if (!lines.delete(L)) return; s?.getTracks().forEach(t => t.stop()); try { if (n) { src.disconnect(n); n.disconnect(); if (n.port) n.port.onmessage = null; } } catch {} if (!st && !lines.size) try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} };
+    try { if (!from) { Snd.unlisten(); try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {} s = await stream(false, id); g = times(boostOf(s)); src = ac.createMediaStreamSource(s); L.name = short(s.getAudioTracks()[0]?.label || ''); L.lag = (s.getAudioTracks()[0]?.getSettings?.().latency || .01) + nudge() / 1000; }
+      n = await ear(ac, (f, x) => { L.f ??= f; for (let i = 0; i < x.length; i++) x[i] = soft(x[i] * g); L.tape.push(pcm(x)); }); src.connect(n); return L; } catch (e) { L.end(); throw e; }
+  }
+  // Inputs that can be ticked, and which of them is the usual one. Without permission they have no names yet, so there is just one.
+  async function inputs() {
+    const A = (await navigator.mediaDevices?.enumerateDevices().catch(() => []) || []).filter(d => d.kind === 'audioinput'), named = A.some(d => d.label), real = A.filter(d => !/^(default|communications)$/.test(d.deviceId)), L = real.length ? real : A; if (!named) return { L: [{ id: '', name: 'Microphone or Guitar' }], usual: '' };
+    const m = ls.get('mic', ''), def = A.find(d => d.deviceId === 'default'), u = L.find(d => d.deviceId === m) || (m ? null : L.find(d => AMP.test(d.label))) || L.find(d => def?.groupId && d.groupId === def.groupId) || L[0]; return { L: L.map((d, i) => ({ id: d.deviceId, name: called(d.label) || 'Input ' + (i + 1) })), usual: u.deviceId };
   }
   async function open(who) {
     users.add(who); if (st) return; return opening ||= (async () => {
       Snd.unlisten(); try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch {} const ac = Snd.audio(); st = await stream(); gain = times(boostOf(st)); rate = ac.sampleRate; ring = new Float32Array(rate * KEEP); last = 0; noise = .004; quietT = 0; src = ac.createMediaStreamSource(st);
-      if (ac.audioWorklet && window.AudioWorkletNode) { if (!open.ok) { const u = URL.createObjectURL(new Blob([WORK], { type: 'text/javascript' })); await ac.audioWorklet.addModule(u); URL.revokeObjectURL(u); open.ok = true; } node = new AudioWorkletNode(ac, 'ms-rec', { numberOfOutputs: 1 }); node.port.onmessage = e => block(e.data[0], e.data[1]); }
-      else { node = ac.createScriptProcessor(2048, 1, 1); node.onaudioprocess = e => block(Math.round((e.playbackTime - 4096 / rate) * rate), new Float32Array(e.inputBuffer.getChannelData(0))); }
-      const mute = ac.createGain(); mute.gain.value = 0; src.connect(node); node.connect(mute).connect(ac.destination); if (!users.size) shut(); // left before it was ready
+      node = await ear(ac, block); src.connect(node); if (!users.size) shut(); // left before it was ready
     })().catch(e => { users.delete(who); shut(); throw e; }).finally(() => { opening = null; });
   }
-  function shut() { st?.getTracks().forEach(t => t.stop()); try { src?.disconnect(); node?.disconnect(); if (node?.port) node.port.onmessage = null; } catch {} st = node = src = ring = null; level = 0; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} }
+  function shut() { st?.getTracks().forEach(t => t.stop()); try { src?.disconnect(); node?.disconnect(); if (node?.port) node.port.onmessage = null; } catch {} st = node = src = ring = null; level = 0; if (!lines.size) try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {} }
   function close(who) { users.delete(who); if (!users.size && !opening) shut(); }
   function block(f, x) {
     if (!ring) return; const n = ring.length; let p = 0; for (let i = 0; i < x.length; i++) { const r = Math.abs(x[i]); if (r > top) top = r; if (gain !== 1) x[i] = soft(x[i] * gain); ring[(f + i) % n] = x[i]; const a = Math.abs(x[i]); if (a > p) p = a; } last = f + x.length; level = Math.max(p, level * .85); if (tape) { tape.f ??= f; tape.push(pcm(x)); }
@@ -47,7 +63,7 @@ const Rec = (() => {
   }
   // Leaving the page lets go of the input, so the browser's recording light never stays on
   setInterval(() => { if (users.has('loops') && !$('lsi') && Loops.src === 'mic' && !(Gear.LP.kind && Loops.on)) Loops.source('pads'); }, 1000);
-  return { open, close, stream, film, called, setBoost, get boost() { return boostOf(st); }, grab, pcm, buffer, picker, why, sound, on: f => ears.add(f), tape(on) { const t = tape; tape = on ? [] : null; return t; }, get lag() { return inLag(); }, get level() { return level; }, get live() { return !!st; }, get rate() { return rate; }, get last() { return last; }, get name() { return called(st?.getAudioTracks()[0]?.label || ''); } };
+  return { open, close, stream, film, line, inputs, short, called, setBoost, get boost() { return boostOf(st); }, grab, pcm, buffer, picker, why, sound, on: f => ears.add(f), tape(on) { const t = tape; tape = on ? [] : null; return t; }, get lag() { return inLag(); }, get level() { return level; }, get live() { return !!st; }, get rate() { return rate; }, get last() { return last; }, get name() { return called(st?.getAudioTracks()[0]?.label || ''); } };
 })();
 
 // A count-in and a click on the sound clock, for playing something in time. t0 is when beat 1 of bar 1 sounds.

@@ -14,10 +14,10 @@ const Gear = (() => {
   }
 
   // ---- Piano. The app gets exactly the keys pressed, so nothing has to be guessed from the microphone.
-  let foot = false; const under = new Set(), let_go = m => { Loops.shut(m); Notate.up(m); };
+  let foot = false; const under = new Set(), let_go = m => { Loops.shut(m); Notate.up(m); Takes.up(m); };
   function pedal(on) { foot = on; pedal.seen = true; if (!on) { under.forEach(let_go); under.clear(); } } // the sustain pedal keeps notes going after the key comes up
   function key(m, v, late = 0) {
-    heardKey = [m, v]; if (v) { if (under.delete(m)) let_go(m); Loops.note('n', m, Math.max(.15, v / 160), late, 'p', true); Notate.down(m, v, late); } else if (foot) under.add(m); else let_go(m);
+    heardKey = [m, v]; if (v) { if (under.delete(m)) let_go(m); Loops.note('n', m, Math.max(.15, v / 160), late, 'p', true); Notate.down(m, v, late); Takes.down(m, v, late); } else if (foot) under.add(m); else let_go(m);
     const first = !held.size; if (v) { held.add(m); lastV = v; } else held.delete(m); keyed.set(m, !!v); nextFrame(keyLights);
     if (v) { if (waiting) waitKey(m); else if (note) note(m, late); if (sec === 'p' && !cur && tabOf.p === 'chords' && tm === 'find' && !$('home').hidden) pianoChord([...(first ? [] : pianoChord.at || []), m]); }
     nextFrame(pianoShow);

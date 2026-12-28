@@ -20,7 +20,7 @@ const Loops = (() => {
   function pulse() { ticker ||= setInterval(() => { const p = beatPos(), b = p < 0 ? -1 : Math.floor(p) * 2 + (p % 1 < .4 ? 0 : 1); if (b !== beatWas) { beatWas = b; paint(); } if (b < 0) { clearInterval(ticker); ticker = 0; } }, 15); }
 
   // Every loop has its own volume, so turning one down also turns down what is already ringing
-  const volOf = i => S[i]?.vol ?? 1, out = i => { const g = G[i] ||= (() => { const g = ac().createGain(); g.connect(Snd.out); g.v = -1; return g; })(), v = volOf(i) ** 2; if (g.v !== v) { g.v < 0 ? g.gain.value = v : g.gain.setTargetAtTime(v, ac().currentTime, .015); g.v = v; } return g; };
+  const volOf = i => S[i]?.vol ?? 1, out = i => { const g = G[i] ||= (() => { const g = ac().createGain(); g.connect(Snd.out); g.connect(Snd.tap); g.v = -1; return g; })(), v = volOf(i) ** 2; if (g.v !== v) { g.v < 0 ? g.gain.value = v : g.gain.setTargetAtTime(v, ac().currentTime, .015); g.v = v; } return g; };
   function volume(i, v) { load(); if (!S[i]) return; S[i].vol = Math.max(0, Math.min(1, Math.round(v * 100) / 100)); if (Snd.ac) out(i); save(); paint(); }
   function fire([, k, a, v, s, d], at, i) { // one saved note, at an exact time. d is how long a piano key was held, in beats
     const t = Math.max(0, at - ac().currentTime); if (k === 'd') Drums.hit(a, v, at, out(i)); else if (k === 'n') Snd.play(a, s, t, v, d ? d * spb : 0, false, out(i)); else ringAs(a, s, t, out(i));

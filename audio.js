@@ -2,11 +2,11 @@
 window.Snd = (() => {
 // Drawing waits for the next frame, so it can never hold up a sound. Asking twice draws once.
 const Q = new Set(); window.nextFrame = fn => { if (!Q.size) requestAnimationFrame(() => { const L = [...Q]; Q.clear(); L.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }); Q.add(fn); };
-const M = window.Music, bufs = {}; let ac, out, live, smp = null;
+const M = window.Music, bufs = {}; let ac, out, live, tap, smp = null;
 const ses = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch {} };
 function audio() {
   if (!ac) { ses('playback'); ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 }); out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.connect(ac.destination);
-    const pre = ac.createGain(), w = ac.createWaveShaper(); pre.gain.value = 1.1 / 4; w.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i - 2048) / 512, a = Math.abs(x); return a < .6 ? x : Math.sign(x) * (.6 + .38 * Math.tanh((a - .6) / .38)); }); pre.connect(w).connect(ac.destination); live = pre; } // a compressor holds everything back 6 ms, so pads played by hand skip it
+    const pre = ac.createGain(), w = ac.createWaveShaper(); pre.gain.value = 1.1 / 4; w.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = (i - 2048) / 512, a = Math.abs(x); return a < .6 ? x : Math.sign(x) * (.6 + .38 * Math.tanh((a - .6) / .38)); }); pre.connect(w).connect(ac.destination); live = pre; tap = ac.createGain(); } // a compressor holds everything back 6 ms, so pads played by hand skip it
   if (ac.state !== 'running') ac.resume().catch(() => {}); load(); return ac;
 }
 // Browsers only let sound start from a touch or key, and iPads pause it after a call or an app switch. Wake it on the very next touch, so the first pad isn't the one that waits.
@@ -28,11 +28,17 @@ function decode(kind, m) {
 // Every recording is made ready ahead of time, a little at a time, so no note has to be prepared as it is played
 function ready() { const L = Object.entries(smp.map).flatMap(([k, A]) => A.map(m => [k, m])), go = () => { const x = L.shift(); if (!x) return; decode(...x); setTimeout(go, 4); }; go(); }
 function play(midi, kind = 'p', t = 0, v = .6, dur = 0, hand = false, to = null) {
-  audio(); const at = ac.currentTime + t, g = ac.createGain(); g.gain.value = v; g.connect(to || (hand ? live : out));
+  audio(); const at = ac.currentTime + t, g = ac.createGain(); g.gain.value = v; g.connect(to || (hand ? live : out)); if (!to) g.connect(tap);
   let s, from = 0; if (smp) { s = ac.createBufferSource(); const [b, r] = sample(kind, midi); s.buffer = b; from = b.from; s.playbackRate.value = r; }
   else { s = ac.createOscillator(); s.type = 'triangle'; s.frequency.value = 440 * 2 ** ((midi - 69) / 12); g.gain.setValueAtTime(v * .5, at); g.gain.exponentialRampToValueAtTime(.001, at + 1.2); }
   smp ? s.start(at, from) : s.start(at); if (dur) { g.gain.setValueAtTime(v, at + dur); g.gain.linearRampToValueAtTime(.0001, at + dur + .18); s.stop(at + dur + .2); }
   s.connect(g); if (!smp && !dur) s.stop(at + 1.3); return { stop() { try { g.gain.cancelScheduledValues(0); g.gain.setTargetAtTime(0, ac.currentTime, .06); s.stop(ac.currentTime + .4); } catch {} } };
+}
+// Notes played on a USB piano, as sound: [{ m, v, a, z }], v from 0 to 1, a and z in seconds. Made all at once, not played.
+async function bake(N, secs) {
+  await load(); if (!smp) throw new Error('No piano sound'); const o = new OfflineAudioContext(1, Math.max(1, Math.ceil(secs * 48000)), 48000);
+  for (const n of N) { const s = o.createBufferSource(), g = o.createGain(), [b, r] = sample('p', n.m), a = Math.max(0, n.a), z = Math.max(a + .05, n.z); s.buffer = b; s.playbackRate.value = r; g.gain.setValueAtTime(n.v, 0); g.gain.setValueAtTime(n.v, z); g.gain.linearRampToValueAtTime(.0001, z + .18); s.connect(g).connect(o.destination); s.start(a, b.from + (a - n.a) * r); s.stop(z + .2); }
+  return (await o.startRendering()).getChannelData(0);
 }
 const strum = (fr, t = 0, dur = 0, hand, to) => { let n = 0; return fr.map((f, i) => f >= 0 && play(M.TUNING[i] + f, 'g', t + n++ * .028, .42, dur, hand, to)); }; // starts with the first string that sounds
 
@@ -61,5 +67,5 @@ async function listen(cb) {
   return mic = () => { clearInterval(id); st.getTracks().forEach(t => t.stop()); src.disconnect(); mic = null; ses('playback'); };
 }
 const unlisten = () => mic && mic();
-return { audio, play, strum, listen, unlisten, yin, present, script, bytes, get ac() { return ac; }, get out() { return out; }, get live() { return live; }, get ms() { return ac?.state === 'running' ? [ac.baseLatency || 0, ac.outputLatency].map(x => x == null ? null : x * 1000) : null; }, get delay() { return ac?.state === 'running' ? Math.round((ac.outputLatency || ac.baseLatency || 0) * 1000) : 0; }, warm: load };
+return { audio, play, bake, strum, get tap() { return tap; }, /* everything the app plays, except clicks and recordings */ listen, unlisten, yin, present, script, bytes, get ac() { return ac; }, get out() { return out; }, get live() { return live; }, get ms() { return ac?.state === 'running' ? [ac.baseLatency || 0, ac.outputLatency].map(x => x == null ? null : x * 1000) : null; }, get delay() { return ac?.state === 'running' ? Math.round((ac.outputLatency || ac.baseLatency || 0) * 1000) : 0; }, warm: load };
 })();
