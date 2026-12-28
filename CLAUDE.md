@@ -32,6 +32,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `inspo.js`, `pen.js` | Links to videos (nothing loads until Show is pressed); songwriting. The player's own songs are chord sheets marked `own` |
 | `check.js` | Gear Check: what is plugged in and working, with a report to copy. Ask for it first when gear misbehaves |
 | `amp.js`, `units.js` | Fender Mustang LT editor over USB (WebHID) |
+| `match.js` | `Match`: evens out preset volumes by measuring each one over the amp's USB sound while the user strums |
 | `score.js`, `tab.js`, `learn.js`, `theory.js`, `music.js` | Sheet music (alphaTab), tab writer, note reading, chords and theory |
 | `lessons.js` | The piano reading lessons, one line each. How to add one is explained at the top |
 | `clip.js`, `parts.js`, `scan.js`, `ink.js` | Cleaning up pasted tabs, several parts per song, paper scanner, drawing on pages |
@@ -98,4 +99,4 @@ The one `#dlg` is shared, and its `close` event arrives late. A close handler mu
 
 The USB piano on an iPad, the looper, and recording from a microphone or camera.
 
-Working on real hardware: the Launchpad Pro on the iPad, sync, and the Mustang LT50 (control and USB recording). Windows had the amp's input switched off, under the name “Internal AUX Jack (Mustang LT 50)”: Sound settings, Recording, Show Disabled Devices, Enable. Its USB level is set on the amp itself, not by the master volume; Boost in `rec.js` makes up the rest.
+Working on real hardware: the Launchpad Pro on the iPad, sync, and the Mustang LT50 (control and USB recording). Windows had the amp's input switched off, under the name “Internal AUX Jack (Mustang LT 50)”: Sound settings, Recording, Show Disabled Devices, Enable. Its USB level is set on the amp itself, not by the master volume; Boost in `rec.js` makes up the rest. The amp sometimes misses a write, so always go through `Amp.put`, which reads back and retries.
