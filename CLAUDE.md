@@ -11,6 +11,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 - Everything at the top of the screen is placed from `--top`. The installed desktop app can hide its title bar (window controls overlay), which makes `--top` bigger.
 - A song's key comes from `Mu.keyOf`: its chords, or for a tab the notes behind the fret numbers. Transposing never changes a tab's key, because tab lines don't transpose.
 - **New piano lesson:** add a line to `lessons.js`, then run `python tests/run.py learn`. Never change an existing `id`; progress is saved under it.
+- **MIDIWeb on the iPad** has no service worker, so `Update.bare` in `start.js` handles updates there, and it has no offline copy. It can also lose IndexedDB but keep localStorage; `mend` in `cloud.js` fetches the songs again. `tests/nosw.py` and `tests/sync.py` cover both.
 - **Icons:** `icon.png` (dark, rounded corners) is the installed app on computers. `icon-light.png` is the Home Screen icon from Safari. `icon-square.png` is the dark one with square corners, for making a MIDIWeb shortcut by hand.
 - **New file:** add it to `index.html` and to `FILES` in `sw.js`.
 

@@ -14,7 +14,10 @@ const Cloud = (() => {
   const b64of = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = no; r.readAsDataURL(blob); });
 
   let branch = '';
+  // The songs and these notes live in different kinds of browser storage, and some browsers (MIDIWeb on the iPad) can lose one without the other. Anything noted as synced that is missing here, or older than noted, is fetched again.
+  function mend() { let n = 0; for (const id of new Set([...Object.keys(S.seen), ...Object.keys(S.done)])) { const l = Store.own.get(id); if (!l || (l.updated || 0) < (S.done[id] || 0)) { delete S.seen[id]; delete S.done[id]; n++; } } if (n) S.head = ''; }
   async function pull() { // read whatever changed since last time
+    mend();
     let head; branch ||= (await api('')).default_branch || 'main';
     try { head = (await api('/git/ref/heads/' + branch)).object.sha; } catch (e) { if (e.code !== 409 && e.code !== 404) throw e; await api('/contents/README.md', { method: 'PUT', body: { message: 'Start the library', content: btoa('Songs and folders from the Music stand app. The app keeps this up to date.\n') } }); head = (await api('/git/ref/heads/' + branch)).object.sha; }
     if (head === S.head) return 0;

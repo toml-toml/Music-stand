@@ -13,15 +13,19 @@ setBpm(bpm); let shown = false; const first = () => { if (shown) return refresh(
 function prep() { const L = Store.songs(); let i = 0; (function go() { const t = performance.now(); while (i < L.length && performance.now() - t < 6) { const s = L[i++]; info(s); Art.print(s); img(s, 1); } if (i < L.length) setTimeout(go, 24); })(); }
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth === rw) return; rw = innerWidth; if (!$('home').hidden && !picking && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) home(); else if (cur?.kind === 'score') scoreView.lay?.(); });
 // Updates. The new version downloads in the background; a restart switches to it. BUILD must match the number in sw.js, and only ever goes up: devices compare it. VERSION is what people see.
-const BUILD = 39, VERSION = '0.' + BUILD, Update = (() => {
-  const can = !hosted && 'serviceWorker' in navigator && location.protocol !== 'file:', U = { ready: false, can }; let reg = null, at = 0, busy = false;
+const BUILD = 40, VERSION = '0.' + BUILD, Update = (() => {
+  const sw = 'serviceWorker' in navigator, can = !hosted && location.protocol !== 'file:', U = { ready: false, can }; let reg = null, at = 0, busy = false;
   const mark = () => { U.ready = true; document.body.classList.add('upd'); if ($('s9l')) $('s9l').textContent = 'Restart to Update'; };
   const latest = async () => +(/music-stand-(\d+)/.exec(await (await fetch('sw.js?at=' + Date.now(), { cache: 'no-store' })).text())?.[1] || 0);
+  // With no service worker (MIDIWeb on the iPad) the browser keeps each file for a while on its own, so an update can arrive half old. This fetches every file again, so they always match.
+  const again = async () => { const t = await (await fetch('sw.js?at=' + Date.now(), { cache: 'no-store' })).text(), L = [...t.match(/FILES = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]); await Promise.all(L.map(async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error(f); await r.arrayBuffer(); })); };
+  const lookBare = async () => { if (U.ready || busy || document.hidden || navigator.onLine === false || Date.now() - at < 6e4 * 5) return; at = Date.now(); try { if (await latest() <= BUILD) return; await again(); mark(); toast('A new version is ready.', 'Restart', () => location.reload()); } catch {} };
+  U.bare = () => { lookBare(); document.addEventListener('visibilitychange', lookBare); addEventListener('online', lookBare); setInterval(lookBare, 6e4 * 30); };
   const look = () => { if (U.ready || document.hidden || navigator.onLine === false || Date.now() - at < 6e4 * 5) return; at = Date.now(); reg?.update().catch(() => {}); }; // iPads keep the app open for days, so look again each time it comes back
   U.start = () => { const had = !!navigator.serviceWorker.controller; at = Date.now(); navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => {}); navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || busy) return; mark(); toast('A new version is ready.', 'Restart', () => location.reload()); }); document.addEventListener('visibilitychange', look); addEventListener('online', look); setInterval(look, 6e4 * 30); };
   U.now = async say => { // the button in Settings
     if (busy) return; if (U.ready) return location.reload(); if (navigator.onLine === false) return say('You’re offline. Connect and try again.'); busy = true; say('Checking'); let v = 0; try { v = await latest(); } catch {}
-    if (!v) { busy = false; return say('Couldn’t check. Try again in a minute.'); } if (v <= BUILD) { busy = false; return say('You’re up to date'); } say('Getting the new version');
+    if (!v) { busy = false; return say('Couldn’t check. Try again in a minute.'); } if (v <= BUILD) { busy = false; return say('You’re up to date'); } say('Getting the new version'); if (!sw) { try { await again(); return location.reload(); } catch { busy = false; return say('The download didn’t finish. Try again in a minute.'); } }
     const inNew = () => caches.has('music-stand-' + v).then(async h => h && !(await caches.has('music-stand-' + BUILD))), t0 = Date.now(); reg ||= await navigator.serviceWorker.getRegistration().catch(() => null); reg?.update().catch(() => {});
     while (Date.now() - t0 < 45e3) { await new Promise(r => setTimeout(r, 500)); if (await inNew().catch(() => false)) return location.reload(); }
     try { await latest(); await reg?.unregister(); for (const k of await caches.keys()) if (/^music-stand-/.test(k)) await caches.delete(k); location.reload(); } catch { busy = false; say('The download didn’t finish. Try again in a minute.'); } // stuck: fetch everything fresh. Songs are kept elsewhere and aren’t touched.
@@ -34,4 +38,4 @@ if (!hosted && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   const friendly = /[?&]friend\b/.test(location.search) && (/iP(hone|ad|od)/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   for (const [r, h] of [...(friendly ? [] : [['manifest', 'manifest.json']]), ['apple-touch-icon', 'icon-light.png']]) { const l = document.createElement('link'); l.rel = r; l.href = h; document.head.append(l); }
   navigator.storage?.persist?.(); Update.start();
-}
+} else if (Update.can) { navigator.storage?.persist?.(); Update.bare(); }

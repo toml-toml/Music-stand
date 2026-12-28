@@ -30,7 +30,7 @@ function save(s, now) {
   if (!s.u && own.get(s.id)?.u) s.u = own.get(s.id).u;
   if (U && !own.has(s.id) && s.kind !== 'gear' && s.kind !== 'ink') s.u = U;
   const was = own.get(s.id); // artwork or a tempo found for a listed song nobody has touched is not an edit, so it must never beat a real one from another device
-  s.updated = was && listed(s.id) && blank(s) && !s.deleted && !was.deleted && !(was.updated > 1e6) && ['title', 'artist', 'fav', 'capo', 'part', 'of'].every(k => s[k] === was[k]) ? (was.updated || 0) + 1 : Date.now(); own.set(s.id, s);
+  s.updated = was && listed(s.id) && blank(s) && !s.deleted && !was.deleted && !(was.updated > 1e6) && ['title', 'artist', 'fav', 'capo', 'part', 'of'].every(k => s[k] === was[k]) ? (was.updated || 0) + 1 : Math.max(Date.now(), (was?.updated || 0) + 1); own.set(s.id, s);
   tx('songs', o => o.put(s, s.id)).catch(() => status(db ? '' : 'Not saving in this browser'));
   dispatchEvent(new Event('saved'));
   if (db && remoteReady) { queue.set(s.id, 1); clearTimeout(timer); timer = setTimeout(flush, now ? 0 : 1200); }

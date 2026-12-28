@@ -32,4 +32,5 @@ try:
   E("t=>{Store.merge({id:'stab1',kind:'chords',sec:'g',title:'Tab one',artist:'',body:t,capo:2,tempo:0,added:1,updated:1});dispatchEvent(new Event('library'));go('songs')}",tab(ode));g.wait_for_timeout(400);ck('shown in the song list, with the capo counted','A' in g.inner_text('#list .k'),g.inner_text('#list .k'))
   E("openSong('stab1')");g.wait_for_timeout(300);ck('shown on the song',g.inner_text('.hd').find('Key A')>=0,g.inner_text('.hd'));g.click('#t6');g.wait_for_timeout(200);ck('says where it came from','notes' in g.inner_text('#pop'),g.inner_text('#pop'));g.screenshot(path='shots/key1.png')
   E("unpop();patch({tr:3});chordView()");g.wait_for_timeout(200);ck('moving chords does not move a tab',g.inner_text('.hd').find('Key A')>=0 and E("Art.print(cur).key")=='A',g.inner_text('.hd'))
+  k=g.evaluate("['Aminor','C','G','Eminor','Bb'].map((k,i)=>Art.print({id:'ks'+i,kind:'score',sec:'p',title:'K',tex:'\\\\track \"Piano\" \\\\ts 4 4 \\\\ks '+k+'\\ng4.4 b4 d5 g5'}).key)");print('PASS' if k==['Am','C','G','Em','Bb'] else 'FAIL','a score that names its key',k)
 finally: srv.terminate()

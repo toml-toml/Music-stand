@@ -80,5 +80,8 @@ try:
   for _ in range(4):
    for g in (pad,pc,ph):sy(g)
   print('no-cover loop, extra commits:',len(C)-n0,pad.evaluate("!!Store.get('spc6').art.none"))
+  # the browser loses the songs but keeps its notes about them (MIDIWeb on the iPad), or goes back to an older copy: everything comes back, and nothing old is sent
+  want=pc.evaluate(mine);ttl=pc.evaluate("Store.get('spc7').title");pad.evaluate("()=>new Promise(r=>{const q=indexedDB.open('music-stand',1);q.onsuccess=()=>{const t=q.result.transaction('songs','readwrite');t.objectStore('songs').clear();t.oncomplete=r}})");pad.reload();pad.wait_for_timeout(3500);print('PASS' if len(want)>20 and pad.evaluate(mine)==want else 'FAIL','lost songs come back',len(want),len(pad.evaluate(mine)))
+  pc.evaluate("Store.save({...Store.get('spc7'),title:'Newer title'})");sy(pc);sy(pad);pad.evaluate("t=>new Promise(r=>{const o={...Store.get('spc7'),title:t,updated:5},q=indexedDB.open('music-stand',1);q.onsuccess=()=>{const x=q.result.transaction('songs','readwrite');x.objectStore('songs').put(o,'spc7');x.oncomplete=r}})",ttl);pad.reload();pad.wait_for_timeout(3500);sy(pc);r=[g.evaluate("Store.get('spc7').title") for g in (pc,pad)];print('PASS' if r==['Newer title']*2 else 'FAIL','an older copy never wins',r)
   open_(ph);ph.click('#co');ph.wait_for_timeout(200);print('disconnect keeps',len(ph.evaluate(mine)),'key gone',ph.evaluate("ls.get('ckey')")=='')
 finally: srv.terminate()
