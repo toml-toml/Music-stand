@@ -4,7 +4,7 @@ const Inspo = (() => {
   function read(t) { // the address inside whatever was pasted, and how to show it here
     const m = /https?:\/\/[^\s<>"']+/i.exec(t || ''); if (!m) return null; let u; try { u = new URL(m[0]); } catch { return null; } const h = u.hostname.replace(/^(www|m|vm)\./, ''), p = u.pathname; let x;
     if (h === 'instagram.com' && (x = /\/(reel|reels|p|tv)\/([\w-]+)/.exec(p))) { const k = x[1] === 'p' ? 'p' : 'reel'; return { url: `https://www.instagram.com/${k}/${x[2]}/`, site: 'Instagram', embed: `https://www.instagram.com/${k}/${x[2]}/embed/`, tall: 1 }; }
-    if ((h === 'youtu.be' && (x = /^\/([\w-]{11})/.exec(p))) || /youtube\.com$/.test(h) && (x = /\/(?:shorts|embed)\/([\w-]{11})/.exec(p) || /[?&]v=([\w-]{11})/.exec(u.search))) return { url: `https://www.youtube.com/watch?v=${x[1]}`, site: 'YouTube', embed: `https://www.youtube-nocookie.com/embed/${x[1]}`, tall: /shorts/.test(p) ? 1 : 0 };
+    if ((h === 'youtu.be' && (x = /^\/([\w-]{11})/.exec(p))) || /youtube\.com$/.test(h) && (x = /\/(?:shorts|embed|live)\/([\w-]{11})/.exec(p) || /[?&]v=([\w-]{11})/.exec(u.search))) return { url: `https://www.youtube.com/watch?v=${x[1]}`, site: 'YouTube', embed: `https://www.youtube-nocookie.com/embed/${x[1]}`, tall: /shorts/.test(p) ? 1 : 0 };
     if (h === 'tiktok.com' && (x = /\/video\/(\d+)/.exec(p))) return { url: u.origin + p, site: 'TikTok', embed: `https://www.tiktok.com/embed/v2/${x[1]}`, tall: 1 };
     return { url: u.href, site: h, embed: '' };
   }

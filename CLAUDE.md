@@ -29,6 +29,7 @@ This repository is **public**. Never commit keys, private links, or the owner's 
 | `takes.js` | Recordings for a song: sound, video and files, played together or saved as one file. They stay on the device and never sync. Each take has `off`, its place in seconds on a timeline the song's takes share; recording can start anywhere on it. Several inputs record at once (`Rec.line`), each its own take, plus the app's own sound from `Snd.tap` and the USB piano's notes baked into sound. New sounds in the app should also connect to `Snd.tap`; clicks and takes must not |
 | `phrases.js` | Reading practice, two made-up bars at a time. Levels are `PHRASES` in `lessons.js` |
 | `recap.js` | The yearly recap, worked out from `plays.js` |
+| `tube.js` | `Tube`: plays the open song from YouTube in a small player. The song keeps its video in `yt` (id, start time, length, scroll pace). Its length sets the auto-scroll: 100% reaches the bottom as the video ends (`vid`, `pace`, `bump` in `app.js`). There is no free lookup without a key, so the person picks the video once. The video has to stay visible |
 | `inspo.js`, `pen.js` | Links to videos (nothing loads until Show is pressed); songwriting. The player's own songs are chord sheets marked `own` |
 | `check.js` | Gear Check: what is plugged in and working, with a report to copy. Ask for it first when gear misbehaves |
 | `amp.js`, `units.js` | Fender Mustang LT editor over USB (WebHID). Once allowed, it connects by itself (`Amp.auto`) and follows each song's `tone` |

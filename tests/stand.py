@@ -28,6 +28,28 @@ try:
   g.wait_for_timeout(350);ck('fast notches all count',E(at)==n-1,[E(at),n]);ck('snapping is back on',E("getComputedStyle($('deck')).scrollSnapType")=='x mandatory',E("getComputedStyle($('deck')).scrollSnapType"))
   E("()=>{['G','Am','C','A','Bb','Em','F#m','D'].forEach((c,i)=>Store.merge({id:'sk'+i,kind:'chords',sec:'g',title:'K'+c,artist:'',body:Array(4).fill(c+'  '+c+'\\nla la la la la').join('\\n'),added:50+i,updated:1}));dispatchEvent(new Event('library'));front()}");g.wait_for_timeout(900);k=E("[...document.querySelectorAll('.keys b')].map(b=>b.textContent)");R=['A','Bb','B','C','C#','D','Eb','E','F','F#','G','Ab'];alt={'Db':'C#','D#':'Eb','Gb':'F#','G#':'Ab','A#':'Bb'}
   o=[R.index(alt.get(x.rstrip('m'),x.rstrip('m')))*2+x.endswith('m') for x in k];ck('keys run A to G',len(k)>5 and o==sorted(o),k);print(k);g.screenshot(path='shots/st1.png')
+  # the wheel over a row
+  E("()=>{for(let i=0;i<16;i++)Store.merge({id:'sr'+i,kind:'chords',sec:'g',title:'Row '+i,artist:'Band '+i,body:'G  C\\nla la',added:80+i,updated:1});front.last='';front()}");g.wait_for_timeout(600)
+  for q in ('.keys','[data-a]','.card[data-id]'):
+   E("q=>{const s=document.querySelector('.shelf'+(q==='.keys'?q:' '+q)).closest('.shelf');window.S=s;s.scrollIntoView({block:'center'})}",q);g.wait_for_timeout(500);m=E("S.scrollWidth-S.clientWidth")
+   if m<4: g.set_viewport_size({'width':420,'height':700});g.wait_for_timeout(300);E("S.scrollIntoView({block:'center'})");g.wait_for_timeout(500);m=E("S.scrollWidth-S.clientWidth")
+   x=E("(()=>{const r=S.getBoundingClientRect();return [innerWidth/2,r.top+40]})()");g.mouse.move(*x);y0=E(top);g.mouse.wheel(0,-100);g.wait_for_timeout(500);a=E("S.scrollLeft");ck(f'wheel up moves along {q}',m>4 and a>min(m,150)-3 and E(top)==y0,[m,a,y0,E(top)])
+   g.mouse.wheel(0,100);g.wait_for_timeout(500);ck('  down comes back',E("S.scrollLeft")<3 and E(top)==y0,E("S.scrollLeft"));g.wait_for_timeout(700);d=E("$('home').scrollHeight-$('home').clientHeight-$('home').scrollTop");g.mouse.wheel(0,100);g.wait_for_timeout(400);ck('  then the page scrolls',E(top)>y0 or d<4,[y0,E(top),d]);g.set_viewport_size({'width':1180,'height':700});g.wait_for_timeout(200)
+  # shuffle
+  E("$('home').scrollTop=0");N=E("mineNow().filter(s=>!empty(s)).length");firsts=set()
+  for _ in range(6):g.click('#a7');firsts.add(E('cur.id'));g.click('#bk');g.wait_for_timeout(80)
+  ck('shuffle opens different songs',len(firsts)>=3,firsts);ck('Back returns to the Stand',E("tabOf[sec]")=='home' and g.is_visible('#deck'));g.click('#a7');seen=[E('cur.id')]
+  while g.is_enabled('#nx') and len(seen)<N+2:g.click('#nx');seen.append(E('cur.id'))
+  ck('Next goes through every song once',len(seen)==len(set(seen))==N,(len(seen),len(set(seen)),N));g.click('#bk');g.set_viewport_size({'width':375,'height':812});g.wait_for_timeout(300);r=E("[$('ta').getBoundingClientRect().left,$('sect').getBoundingClientRect().right,$('metro').getBoundingClientRect().right,document.documentElement.scrollWidth]");ck('fits a phone',r[0]>=r[1]-1 and r[2]<=375 and r[3]<=375,r);g.screenshot(path='shots/st2.png');g.set_viewport_size({'width':1180,'height':700});g.wait_for_timeout(200);g.screenshot(path='shots/st3.png')
+  E("openSong('sr3')");L=[]
+  for _ in range(5):g.click('#nx' if g.locator('#shf').count()==0 else '#shf');L.append(E('cur.id'))
+  ck('shuffling from inside a song',len(set(L))==5 and 'sr3' not in L[:1] and E('setNow.mix')==True,L);g.screenshot(path='shots/st4.png')
+  g.set_viewport_size({'width':375,'height':812});g.wait_for_timeout(300)
+  for how,js in (('shuffling',''),('on its own',"openSong('sr3')"),('in a folder',"openSong('sr3',{ids:['sr2','sr3','sr4'],f:'X',sec:'g'})")):
+   if js:E(js);g.wait_for_timeout(200)
+   r=E("[$('bk').getBoundingClientRect().right,$('ta').getBoundingClientRect().left,$('metro').getBoundingClientRect().right,document.documentElement.scrollWidth]");ck(f'phone, {how}: the top fits',r[0]<=r[1]+1 and r[2]<=375 and r[3]<=375,r);g.screenshot(path=f'shots/st5{how[:2]}.png')
+  g.click('#mor');g.click('#m16');ck('and from the menu',E('setNow.mix')==True);g.click('#bk');g.set_viewport_size({'width':1180,'height':700});g.wait_for_timeout(200)
+  E("()=>{for(let i=0;i<16;i++)Store.own.delete('sr'+i);front.last='';front()}")
   # wide windows: the sheet in the middle is the one in front, and the page takes its color
   for w in (1920,1536,820):
    g.set_viewport_size({'width':w,'height':900});g.wait_for_timeout(200);E("front.last='';front()")
