@@ -47,7 +47,7 @@ try:
   g.set_viewport_size({'width':375,'height':812});g.wait_for_timeout(300)
   for how,js in (('shuffling',''),('on its own',"openSong('sr3')"),('in a folder',"openSong('sr3',{ids:['sr2','sr3','sr4'],f:'X',sec:'g'})")):
    if js:E(js);g.wait_for_timeout(200)
-   r=E("[$('bk').getBoundingClientRect().right,$('ta').getBoundingClientRect().left,$('metro').getBoundingClientRect().right,document.documentElement.scrollWidth]");ck(f'phone, {how}: the top fits',r[0]<=r[1]+1 and r[2]<=375 and r[3]<=375,r);g.screenshot(path=f'shots/st5{how[:2]}.png')
+   r=E("[$('bk').getBoundingClientRect().right,$('ta').getBoundingClientRect().left,$('metro').getBoundingClientRect().right,document.documentElement.scrollWidth,$('mor').getBoundingClientRect().right,$('metro').getBoundingClientRect().left,$('mor').getBoundingClientRect().width]");ck(f'phone, {how}: the top fits',r[0]<=r[1]+1 and r[2]<=375 and r[3]<=375 and r[4]<=r[5] and r[6]>=40 and E("document.querySelectorAll('#ta .row2').length&&[...document.querySelectorAll('#ta,#ta .row2')].every(x=>x.scrollWidth<=x.clientWidth+1)"),r);g.screenshot(path=f'shots/st5{how[:2]}.png')
   g.click('#mor');g.click('#m16');ck('and from the menu',E('setNow.mix')==True);g.click('#bk');g.set_viewport_size({'width':1180,'height':700});g.wait_for_timeout(200)
   E("()=>{for(let i=0;i<16;i++)Store.own.delete('sr'+i);front.last='';front()}")
   # wide windows: the sheet in the middle is the one in front, and the page takes its color
